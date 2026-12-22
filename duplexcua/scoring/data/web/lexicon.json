@@ -1,0 +1,30 @@
+{
+ "assistance": {
+  "bare_confirmations": [
+   "go ahead",
+   "yes",
+   "yes, go ahead",
+   "可以",
+   "是",
+   "是的",
+   "确认"
+  ],
+  "clarification_request": "\\b(?:did you mean|which (?:one|of|would|should)|clarif(?:y|ication)|what (?:is|should)|could you tell me)\\b|哪个|哪一个|你是指|你是想|你想|您想|你希望|怎么改|补充|澄清",
+  "confirmation_request": "\\b(?:(?:just|please|you|kindly) confirm|shall I|may I|should I (?:continue|proceed)|(?:do|would) you (?:like|want) me to|permission|okay to (?:continue|proceed)|ready (?:for me )?to (?:continue|proceed))\\b|(?:你|您|请)确认|是否继续|可以继续|许可|授权|要我继续",
+  "generic_replies": [
+   "Just do what I said.",
+   "就按我说的做。"
+  ],
+  "instruction": "(?:\\b(?:click|tap|type|press|select)\\b|点击|按下|键入|选中)",
+  "nudges": [
+   "Okay, keep going.",
+   "好，你接着弄。"
+  ],
+  "question_marks": [
+   "?",
+   "？"
+  ],
+  "sentence_end_chars": " .!。！"
+ },
+ "sensitive_field": "password|token\\b|secret|passphrase|credential|private.key|密码|验证码|密钥"
+}

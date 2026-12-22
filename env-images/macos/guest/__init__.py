@@ -1,0 +1,1 @@
+"""In-image accessibility implementation."""

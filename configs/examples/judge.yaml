@@ -1,0 +1,18 @@
+# The judge answers the few questions the scoring rules cannot decide: which action first implemented a new
+# request, what a reminder contributed, whether a spoken answer was correct. A judge is required for complete
+# scoring: a run in which such a question is open has no metrics without one. Check this file with
+#   duplexcua doctor --judge judge.yaml
+# and pass it to duplexcua run or, later, to duplexcua score RUN_DIR --judge judge.yaml.
+#
+# The endpoint must offer OpenAI-compatible chat completions and read English and Chinese. Requests set temperature,
+# reasoning_effort, max_completion_tokens and response_format (JSON). The two last fields below are for servers that
+# refuse one of them; leave them out otherwise, because they change the request.
+#
+# Name the judge model together with your results. The published numbers were obtained with one specific judge
+# model; results scored with another judge are not on the same basis. See docs/scoring.md.
+endpoint: https://api.your-judge-provider.example/v1
+model: your-judge-model-id
+api_key_env: DUPLEXCUA_JUDGE_API_KEY
+# expect_response_model: your-judge-model-id   # refuse answers that name another model
+# omit_request_fields: [reasoning_effort]      # may also name response_format, temperature
+# token_limit_field: max_tokens                # instead of max_completion_tokens

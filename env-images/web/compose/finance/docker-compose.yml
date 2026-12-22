@@ -1,0 +1,66 @@
+# Firefly III with its database. The database container's service restores the database and then calls the
+# web container's service, which empties the application cache and issues the API token of the reset.
+# Reset and state reads go through the environment service (env-api v1, port 8877 in the container).
+name: ${DUPLEXCUA_ENV_FINANCE_PROJECT:-duplexcua-finance}
+
+services:
+  db:
+    image: ${DUPLEXCUA_IMAGE_FINANCE_DB:-duplexcua-web-finance-db:dev}
+    container_name: ${DUPLEXCUA_ENV_FINANCE_PROJECT:-duplexcua-finance}-db
+    init: true
+    environment:
+      MARIADB_ROOT_PASSWORD: "${DUPLEXCUA_ENV_FINANCE_DB_ROOT_PASSWORD:-Fdbench-Finance-Root-2026}"
+      MARIADB_DATABASE: firefly
+      MARIADB_USER: firefly
+      MARIADB_PASSWORD: "${DUPLEXCUA_ENV_FINANCE_DB_PASSWORD:-Fdbench-Finance-Db-2026}"
+      TZ: UTC
+      # The data directory is replaced right after the stop, so the database is killed rather than shut down.
+      DUPLEXCUA_SERVICE_STOP_SIGNAL: KILL
+      DUPLEXCUA_SERVICE_FOLLOWERS: "http://web:8877"
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci",
+              "--skip-name-resolve", "--innodb-flush-log-at-trx-commit=2"]
+    ports:
+      - "${DUPLEXCUA_ENV_BIND:-127.0.0.1}:${DUPLEXCUA_ENV_FINANCE_CONTROL_PORT:-19877}:8877"
+    restart: "no"
+
+  web:
+    image: ${DUPLEXCUA_IMAGE_FINANCE_WEB:-duplexcua-web-finance-web:dev}
+    container_name: ${DUPLEXCUA_ENV_FINANCE_PROJECT:-duplexcua-finance}-web
+    depends_on: [db]
+    environment:
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_KEY: "${DUPLEXCUA_ENV_FINANCE_APP_KEY:-FdbenchFinanceAppKey20261027abcd}"
+      APP_URL: "${DUPLEXCUA_ENV_FINANCE_ROOT_URL:-http://localhost:19800}"
+      SITE_OWNER: fdbench-admin@example.com
+      TZ: UTC
+      DEFAULT_LANGUAGE: en_US
+      DEFAULT_LOCALE: equal
+      TRUSTED_PROXIES: "**"
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_DATABASE: firefly
+      DB_USERNAME: firefly
+      DB_PASSWORD: "${DUPLEXCUA_ENV_FINANCE_DB_PASSWORD:-Fdbench-Finance-Db-2026}"
+      CACHE_STORE: file
+      SESSION_DRIVER: database  # file sessions compare real file mtimes with the faked "now"
+      MAIL_MAILER: log
+      MAIL_FROM: fdbench-finance@example.com
+      SEND_ERROR_MESSAGE: "false"
+      ENABLE_EXCHANGE_RATES: "true"
+      ENABLE_EXTERNAL_RATES: "false"
+      ENABLE_EXTERNAL_MAP: "false"
+      ALLOW_WEBHOOKS: "false"
+      AUTHENTICATION_GUARD: web
+      STATIC_CRON_TOKEN: "FdbenchFinanceCronToken20261027x"
+      PASSPORT_PRIVATE_KEY_FILE: /fdbench/keys/oauth-private.key
+      PASSPORT_PUBLIC_KEY_FILE: /fdbench/keys/oauth-public.key
+      FDBENCH_TODAY: "${DUPLEXCUA_ENV_FINANCE_TODAY:-2027-06-15}"
+      LOG_OUTPUT_LEVEL: warn
+      APP_LOG_LEVEL: warning
+    ports:
+      - "0.0.0.0:${DUPLEXCUA_ENV_FINANCE_PORT:-19800}:8080"
+    restart: "no"

@@ -1,0 +1,68 @@
+{
+  "3rdparty": {
+    "bytes": 7566964,
+    "commit": "38b1b3f024fcfafb3deb0f17c07b548449b1cbca",
+    "notices": {},
+    "sha256": "98605f3b26e5eeaf4573f3c976ea0e1299cf206de587e0c6e49c1157f099df55",
+    "url": "https://codeload.github.com/nextcloud/3rdparty/tar.gz/38b1b3f024fcfafb3deb0f17c07b548449b1cbca"
+  },
+  "app-calendar": {
+    "bytes": 12277594,
+    "commit": "98f79f3bf69b2b3238f4a277ef7c57d4e374fddc",
+    "notices": {
+      "AUTHORS.md": "a3cac05050d71c83e1423ae6bef43467fb7caf5d0b3196402681fa2389da9b0d",
+      "COPYING": "76a97c878c9c7a8321bb395c2b44d3fe2f8d81314d219b20138ed0e2dddd5182"
+    },
+    "sha256": "d4e0235ce26608e3d5fd2c880be1f3fa34c96644b552a1ba7275e1a5ba1626c3",
+    "url": "https://codeload.github.com/nextcloud/calendar/tar.gz/v6.6.4"
+  },
+  "app-deck": {
+    "bytes": 3312658,
+    "commit": "6bec44741a03072dd964ef24650bd6c4634cc6a0",
+    "notices": {
+      "AUTHORS.md": "ae73c81c5859b59a366b85f7f63f9fb6011a36045e3295a9a3642c7ba0912ac6",
+      "LICENSE": "91b65277959ec273763d28ef002e83a6b3fba57c7a35436c9e5b66536333d720"
+    },
+    "sha256": "231ee9f232d2053f24f7a745beed4382369bad6e84241b5dc05b6366b6c0f02e",
+    "url": "https://codeload.github.com/nextcloud/deck/tar.gz/v1.18.6"
+  },
+  "app-tasks": {
+    "bytes": 2697948,
+    "commit": "0326c958b3cbf3ca1c8bb2be5539800e3506fd09",
+    "notices": {
+      "LICENSE": "57c8ff33c9c0cfc3ef00e650a1cc910d7ee479a8bc509f6c9209a7c2a11399d6"
+    },
+    "sha256": "b56845a8c072eef47af0defa9d456121c69c32747c78d888e380af8de7c207c5",
+    "url": "https://codeload.github.com/nextcloud/tasks/tar.gz/v0.18.1"
+  },
+  "calendar.tar.gz": {
+    "bytes": 21928101,
+    "sha256": "0557b6b5852a467cf3f746e59d56478d227f78bf7a66357b30dfc10cae4c7e3c",
+    "url": "https://github.com/nextcloud-releases/calendar/releases/download/v6.6.4/calendar-v6.6.4.tar.gz"
+  },
+  "deck.tar.gz": {
+    "bytes": 20814913,
+    "sha256": "57c3b2cf364dab319f9a928ed05af8bcee56f563010ebefc8bc8049abe1d2d3f",
+    "url": "https://github.com/nextcloud-releases/deck/releases/download/v1.18.6/deck-v1.18.6.tar.gz"
+  },
+  "nextcloud.tar.bz2": {
+    "bytes": 246775728,
+    "sha256": "04ec3dddf465c9f2c2a9e6ee5f39b818399d4f3d581556f41d0872beeb59b0a9",
+    "url": "https://download.nextcloud.com/server/releases/nextcloud-34.0.5.tar.bz2"
+  },
+  "server": {
+    "bytes": 101753038,
+    "commit": "77e3cab12d2215bf94d6de67f23b98ed7bad236e",
+    "notices": {
+      "AUTHORS": "c1b2d20d3c7d6fb7c672cd4812f49d3c7580715258a3fd40afc1319edc8be4eb",
+      "COPYING": "57c8ff33c9c0cfc3ef00e650a1cc910d7ee479a8bc509f6c9209a7c2a11399d6"
+    },
+    "sha256": "3a89422227df33587a5ffbe991812fa77dc6d35c9537b8e9c43180a5a225498c",
+    "url": "https://codeload.github.com/nextcloud/server/tar.gz/v34.0.5"
+  },
+  "tasks.tar.gz": {
+    "bytes": 3398291,
+    "sha256": "0c988d50531c9bfa246e6c31f3f95369adde1629ba70d15194915ab56e24687b",
+    "url": "https://github.com/nextcloud/tasks/releases/download/v0.18.1/tasks.tar.gz"
+  }
+}

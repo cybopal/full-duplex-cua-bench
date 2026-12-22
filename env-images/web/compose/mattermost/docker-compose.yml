@@ -1,0 +1,77 @@
+# Mattermost with its database.
+# Reset and state reads go through the environment service (env-api v1, port 8877 in the container).
+name: ${DUPLEXCUA_ENV_MATTERMOST_PROJECT:-duplexcua-mattermost}
+
+services:
+  postgres:
+    image: ${DUPLEXCUA_IMAGE_MATTERMOST_DB:-duplexcua-web-mattermost-db:dev}
+    container_name: ${DUPLEXCUA_ENV_MATTERMOST_PROJECT:-duplexcua-mattermost}-db
+    init: true
+    environment:
+      POSTGRES_USER: mmuser
+      POSTGRES_PASSWORD: mmuser-fdbench
+      POSTGRES_DB: mattermost
+      TZ: UTC
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+    # Durability is not needed: every trial starts from the seed.
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "mmuser", "-d", "mattermost"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+    restart: "no"
+
+  mattermost:
+    image: ${DUPLEXCUA_IMAGE_MATTERMOST:-duplexcua-web-mattermost:dev}
+    container_name: ${DUPLEXCUA_ENV_MATTERMOST_PROJECT:-duplexcua-mattermost}
+    init: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      TZ: UTC
+      MM_SQLSETTINGS_DRIVERNAME: postgres
+      MM_SQLSETTINGS_DATASOURCE: "postgres://mmuser:mmuser-fdbench@postgres:5432/mattermost?sslmode=disable&connect_timeout=10"
+      MM_SERVICESETTINGS_SITEURL: "${DUPLEXCUA_ENV_MATTERMOST_SITE_URL:-}"
+      MM_SERVICESETTINGS_LISTENADDRESS: ":8065"
+      MM_SERVICESETTINGS_ENABLELOCALMODE: "true"
+      MM_SERVICESETTINGS_ENABLEUSERACCESSTOKENS: "true"
+      MM_SERVICESETTINGS_ENABLESECURITYFIXALERT: "false"
+      MM_SERVICESETTINGS_ENABLELINKPREVIEWS: "false"
+      MM_SERVICESETTINGS_ENABLEPERMALINKPREVIEWS: "true"
+      MM_SERVICESETTINGS_ENABLEGIFPICKER: "false"
+      MM_SERVICESETTINGS_ENABLECUSTOMEMOJI: "false"
+      MM_SERVICESETTINGS_ENABLETUTORIAL: "false"
+      MM_SERVICESETTINGS_ENABLEONBOARDINGFLOW: "false"
+      MM_SERVICESETTINGS_ENABLEDESKTOPLANDINGPAGE: "false"
+      MM_SERVICESETTINGS_COLLAPSEDTHREADS: "disabled"
+      MM_SERVICESETTINGS_SCHEDULEDPOSTS: "true"
+      MM_SERVICESETTINGS_POSTEDITTIMELIMIT: "-1"
+      MM_TEAMSETTINGS_ENABLEUSERCREATION: "false"
+      MM_TEAMSETTINGS_ENABLEOPENSERVER: "false"
+      MM_TEAMSETTINGS_TEAMMATENAMEDISPLAY: "full_name"
+      MM_EMAILSETTINGS_SENDEMAILNOTIFICATIONS: "false"
+      MM_EMAILSETTINGS_REQUIREEMAILVERIFICATION: "false"
+      MM_EMAILSETTINGS_SENDPUSHNOTIFICATIONS: "false"
+      MM_EMAILSETTINGS_PUSHNOTIFICATIONSERVER: ""
+      MM_EMAILSETTINGS_ENABLEPREVIEWMODEBANNER: "false"
+      MM_LOGSETTINGS_ENABLEDIAGNOSTICS: "false"
+      MM_LOGSETTINGS_CONSOLELEVEL: "WARN"
+      MM_LOGSETTINGS_FILELEVEL: "WARN"
+      MM_ANNOUNCEMENTSETTINGS_ADMINNOTICESENABLED: "false"
+      MM_ANNOUNCEMENTSETTINGS_USERNOTICESENABLED: "false"
+      MM_PLUGINSETTINGS_ENABLE: "false"
+      MM_PLUGINSETTINGS_ENABLEMARKETPLACE: "false"
+      MM_PLUGINSETTINGS_ENABLEREMOTEMARKETPLACE: "false"
+      MM_PLUGINSETTINGS_AUTOMATICPREPACKAGEDPLUGINS: "false"
+      MM_FILESETTINGS_DRIVERNAME: local
+      MM_FILESETTINGS_DIRECTORY: /mattermost/data/
+      MM_FILESETTINGS_EXTRACTCONTENT: "false"
+      MM_RATELIMITSETTINGS_ENABLE: "false"
+      DUPLEXCUA_SERVICE_PEERS: "http://postgres:8877"
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+    ports:
+      - "0.0.0.0:${DUPLEXCUA_ENV_MATTERMOST_PORT:-15065}:8065"
+      - "${DUPLEXCUA_ENV_BIND:-127.0.0.1}:${DUPLEXCUA_ENV_MATTERMOST_CONTROL_PORT:-15077}:8877"
+    restart: "no"

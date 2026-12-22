@@ -1,0 +1,56 @@
+"""A minimal protocol handshake with the model of a profile: connect, configure a session with one harmless
+tool, close. No benchmark content, no audio and no page is sent; nothing is scored."""
+from __future__ import annotations
+
+import asyncio
+from typing import Any, Callable
+
+from duplexcua.api import AgentSession, SessionConfig, SessionError, ToolSpec
+from duplexcua.runner.model_profile import ModelProfile
+
+PROBE_TOOL = ToolSpec("observe", "Read the simulated probe screen. No real computer is connected.",
+                      {"type": "object", "properties": {}})
+PROBE_INSTRUCTIONS = "This is a connection test."
+START_TIMEOUT_S, CLOSE_TIMEOUT_S = 35.0, 10.0
+
+
+def failure_text(exc: BaseException) -> str:
+    """Why a handshake failed, in words that never repeat the provider's message (it may quote credentials or
+    account details)."""
+    status = getattr(exc, "status", None)
+    kind = getattr(exc, "kind", None)
+    if isinstance(exc, SessionError) and "is not set" in str(exc):
+        return str(exc)
+    if status in (401, 403) or kind == "quota":
+        return "the server refused the credentials (authentication, permission or quota)"
+    if status == 429 or kind == "rate_limit":
+        return "the server answered with a rate limit"
+    if isinstance(exc, (asyncio.TimeoutError, TimeoutError)):
+        return "no answer in time"
+    if isinstance(exc, ImportError):
+        return f"a Python package this protocol needs is not installed ({exc.name})"
+    if isinstance(exc, SessionError):
+        return f"the session could not be set up ({exc.kind} failure while trying to {exc.where})"
+    if isinstance(exc, OSError):
+        return "the connection failed"
+    return f"the session setup failed ({type(exc).__name__})"
+
+
+async def handshake(profile: ModelProfile, session_factory: Callable[[], AgentSession] | None = None) -> dict[str, Any]:
+    """Start and close one session. Returns ``{"ok": True, "model", "endpoint", "tools"}`` or
+    ``{"ok": False, "error"}``."""
+    try:
+        session = (session_factory or profile.create_session)()
+    except Exception as exc:
+        return {"ok": False, "error": failure_text(exc)}
+    try:
+        record = await asyncio.wait_for(session.start(SessionConfig(
+            instructions=PROBE_INSTRUCTIONS, tools=(PROBE_TOOL,), initial_observation=None)), START_TIMEOUT_S)
+        return {"ok": True, "model": record.model, "endpoint": record.endpoint, "tools": list(record.tools)}
+    except Exception as exc:
+        return {"ok": False, "error": failure_text(exc)}
+    finally:
+        try:
+            await asyncio.wait_for(session.close(), CLOSE_TIMEOUT_S)
+        except Exception:
+            pass

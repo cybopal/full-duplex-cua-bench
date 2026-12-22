@@ -1,0 +1,28 @@
+# Apache Answer in one container.
+# Reset and state reads go through the environment service (env-api v1, port 8877 in the container).
+name: ${DUPLEXCUA_ENV_ANSWER_PROJECT:-duplexcua-answer}
+
+services:
+  answer:
+    image: ${DUPLEXCUA_IMAGE_ANSWER:-duplexcua-web-answer:dev}
+    container_name: ${DUPLEXCUA_ENV_ANSWER_PROJECT:-duplexcua-answer}
+    init: true
+    environment:
+      TZ: UTC
+      TIMEZONE: UTC
+      AUTO_INSTALL: "true"
+      DB_TYPE: sqlite3
+      DB_FILE: /data/answer.db
+      LANGUAGE: en_US
+      SITE_NAME: "Cedar Q&A"
+      SITE_URL: "${DUPLEXCUA_ENV_ANSWER_SITE_URL:-http://localhost:19300}"
+      CONTACT_EMAIL: fdbench-admin@example.com
+      EXTERNAL_CONTENT_DISPLAY: always_display
+      ADMIN_NAME: "${DUPLEXCUA_ENV_ANSWER_ADMIN_USER:-fdbench-admin}"
+      ADMIN_PASSWORD: "${DUPLEXCUA_ENV_ANSWER_ADMIN_PASSWORD:-Fdbench-Admin-2026}"
+      ADMIN_EMAIL: fdbench-admin@example.com
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+    ports:
+      - "0.0.0.0:${DUPLEXCUA_ENV_ANSWER_PORT:-19300}:80"
+      - "${DUPLEXCUA_ENV_BIND:-127.0.0.1}:${DUPLEXCUA_ENV_ANSWER_CONTROL_PORT:-19377}:8877"
+    restart: "no"

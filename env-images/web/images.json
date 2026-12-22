@@ -1,0 +1,33 @@
+{
+  "comment": "What the build adds to each image, by image name (the part of the image variable after DUPLEXCUA_IMAGE_). An image that is not listed and already starts through an environment service gets the service with the settings of its base image; an image that is not listed and has none is only relabelled. 'env' entries are DUPLEXCUA_SERVICE_<name> variables.",
+  "seed_root": "/opt/fdcua/seed",
+  "remove": ["/opt/fdcua/control.py", "/opt/fdcua/control_openwebui.py", "/etc/supervisor/conf.d/fdcua-control.conf"],
+  "images": {
+    "DINING": {"hook": "clock_origin", "env": {"CLOCK_ORIGIN_FILE": "/tmp/fdbench-clock-origin"}},
+    "DINING_DB": {"env": {"READY_COMMAND": "MYSQL_PWD=\"$MARIADB_ROOT_PASSWORD\" mariadb-admin -uroot ping"}},
+    "FINANCE_DB": {"env": {"READY_COMMAND": "MYSQL_PWD=\"$MARIADB_ROOT_PASSWORD\" mariadb-admin --protocol=tcp -h127.0.0.1 -uroot ping"}},
+    "FINANCE_WEB": {"mode": "follower", "entrypoint": ["/opt/duplexcua/env-service/hooks/firefly_web_entrypoint.sh"],
+                    "env": {"API_TOKEN_CLIENT": "fdbench personal access", "API_TOKEN_NAME": "fdbench-checker"}},
+    "MAIL_MAILSERVER": {"mode": "supervised", "hook": "mail",
+                        "install": {"hooks/mail.supervisor.conf": "/etc/supervisor/conf.d/duplexcua-env-service.conf"},
+                        "env": {"SEED_DIRS": "mail-data=/var/mail,mail-state=/var/mail-state,roundcube-db=/var/roundcube/db",
+                                "SEED_ARCHIVE": "/opt/fdcua/seeded.tar", "SEED_STAGE": "/opt/fdcua/stage",
+                                "MAIL_FIRST_START": "roundcube-db=/var/roundcube/db/sqlite.db",
+                                "SQLITE": "/roundcube-db=/var/roundcube/db/sqlite.db"}},
+    "NEWS_DB": {"env": {"READY_COMMAND": "MYSQL_PWD=\"$MARIADB_ROOT_PASSWORD\" mariadb-admin -uroot ping"}},
+    "NEXTCLOUD": {"hook": "nextcloud_tokens", 
+                  "env": {"APP_PASSWORD_NAME": "fdbench-checker",
+                          "APP_PASSWORD_USERS": "jordan-lee,alex-reed,nina-cole,morgan-hale,jamie-vale,priya-shah,omar-diaz"}},
+    "NEXTCLOUD_DB": {"env": {"READY_COMMAND": "pg_isready -q -h 127.0.0.1 -p 5432 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -t 2"}},
+    "OPENWEBUI": {"env": {"SQLITE": "/webui-db=/fdbench/data/webui.db"}},
+    "SHOP_DB": {"hook": "store_domain",
+                "env": {"READY_COMMAND": "MYSQL_PWD=\"$MARIADB_ROOT_PASSWORD\" mariadb -h127.0.0.1 -uroot -e \"SELECT 1\"",
+                        "STORE_DATABASE": "prestashop", "STORE_PREFIX": "ps"}},
+    "SHOP_WEB": {"hook": "store_files",
+                 "env": {"SEED_MTIME": "1767225600", "STORE_REWRITE_FILE": "/var/www/html/.htaccess",
+                         "STORE_DOMAIN_VARIABLE": "PS_DOMAIN"}},
+    "TRAVEL_DB": {"hook": "store_domain",
+                  "env": {"READY_COMMAND": "MYSQL_PWD=\"$MARIADB_ROOT_PASSWORD\" mariadb-admin --protocol=tcp -h127.0.0.1 -uroot ping",
+                          "STORE_DATABASE": "qloapps", "STORE_PREFIX": "qlo"}}
+  }
+}

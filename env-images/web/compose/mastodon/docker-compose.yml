@@ -1,0 +1,161 @@
+# Mastodon: database, Redis, web, Sidekiq, streaming and a proxy. The proxy's service resets streaming, which
+# resets Sidekiq (with the media files), which resets the database and Redis.
+# Reset and state reads go through the environment service (env-api v1, port 8877 in the container).
+name: ${DUPLEXCUA_ENV_MASTODON_PROJECT:-duplexcua-mastodon}
+
+x-mastodon-env: &mastodon-env
+  RAILS_ENV: production
+  NODE_ENV: production
+  TZ: UTC
+  LOCAL_DOMAIN: cedar.social.test
+  WEB_DOMAIN: "${DUPLEXCUA_ENV_MASTODON_HOST:-172.17.0.1}:${DUPLEXCUA_ENV_MASTODON_PORT:-19200}"
+  CDN_HOST: "http://${DUPLEXCUA_ENV_MASTODON_HOST:-172.17.0.1}:${DUPLEXCUA_ENV_MASTODON_PORT:-19200}"
+  STREAMING_API_BASE_URL: "ws://${DUPLEXCUA_ENV_MASTODON_HOST:-172.17.0.1}:${DUPLEXCUA_ENV_MASTODON_PORT:-19200}"
+  RAILS_SERVE_STATIC_FILES: "true"
+  DB_HOST: db
+  DB_PORT: "5432"
+  DB_NAME: mastodon
+  DB_USER: mastodon
+  DB_PASS: mastodon-fdbench
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  ES_ENABLED: "false"
+  SINGLE_USER_MODE: "false"
+  LIMITED_FEDERATION_MODE: "true"
+  AUTHORIZED_FETCH: "true"
+  SMTP_DELIVERY_METHOD: test
+  SMTP_FROM_ADDRESS: notifications@cedar.social.test
+  DEFAULT_LOCALE: en
+  WEB_CONCURRENCY: "0"
+  MAX_THREADS: "8"
+  # Fixed secrets: the instance is local and disposable, and fixed keys keep the seed loadable.
+  SECRET_KEY_BASE: 3b1f0c6e2d9a4f87b5c3e1d0a9f8e7d6c5b4a3928170f6e5d4c3b2a1908f7e6d5c4b3a291807f6e5d4c3b2a1908f7e6d5c4b3a2918070f6e5d4c3b2a19087f6e
+  OTP_SECRET: 9e8d7c6b5a49382716f5e4d3c2b1a0998877665544332211ffeeddccbbaa99887766554433221100ffeeddccbbaa9988776655443322110
+  ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY: ahHMwOruQIPeyz8rZNlcFz5BrRNYXkyK
+  ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT: qVYS1RGJ1IlFuB3kLFZzQJSXHYa5hni0
+  ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY: a49yS2sHQq4Onw8wDJa9LXTkJDBvnNR1
+  VAPID_PRIVATE_KEY: JVAxVN416O0jg9or2AR-700VSQfTDOceQ5Frp-fi6ig=
+  VAPID_PUBLIC_KEY: BF5FR-RZe7J8t6Zxng_gwu78xevgPTTg-t9JI3zrEbsHY1kWnhmnAEy3UYN6j9bP130XUTfaKfNBtPqr-Iy1XXQ=
+
+services:
+  db:
+    image: ${DUPLEXCUA_IMAGE_MASTODON_DB:-duplexcua-web-mastodon-db:dev}
+    container_name: ${DUPLEXCUA_ENV_MASTODON_PROJECT:-duplexcua-mastodon}-db
+    init: true
+    environment:
+      POSTGRES_USER: mastodon
+      POSTGRES_PASSWORD: mastodon-fdbench
+      POSTGRES_DB: mastodon
+      PGDATA: /var/lib/postgresql/data/pgdata
+      TZ: UTC
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+    # Durability is not needed: every trial starts from the seed.
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+    shm_size: 256mb
+    networks: [internal, outside]
+    ports:
+      - "0.0.0.0:${DUPLEXCUA_ENV_MASTODON_DB_PORT:-19201}:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "mastodon", "-d", "mastodon"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+    restart: "no"
+
+  redis:
+    image: ${DUPLEXCUA_IMAGE_MASTODON_REDIS:-duplexcua-web-mastodon-redis:dev}
+    container_name: ${DUPLEXCUA_ENV_MASTODON_PROJECT:-duplexcua-mastodon}-redis
+    init: true
+    environment:
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+    # Home timelines live in Redis, so the seeded state includes dump.rdb (loaded at start, written only on SAVE).
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--dir", "/data"]
+    networks: [internal]
+    restart: "no"
+
+  web:
+    image: ${DUPLEXCUA_IMAGE_MASTODON:-duplexcua-web-mastodon:dev}
+    container_name: ${DUPLEXCUA_ENV_MASTODON_PROJECT:-duplexcua-mastodon}-web
+    entrypoint: ["/usr/bin/tini", "--"]  # the upstream entrypoint: puma runs without the environment service
+    command: ["bundle", "exec", "puma", "-C", "config/puma.rb"]
+    # Wait for Puma to finish booting before the first reset can restart PostgreSQL.
+    healthcheck:
+      test: ["CMD", "ruby", "-rsocket", "-e", "TCPSocket.new('127.0.0.1', 3000).close"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+    environment: *mastodon-env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks: [internal]
+    volumes:
+      - system:/opt/mastodon/public/system
+    restart: "no"
+
+  sidekiq:
+    image: ${DUPLEXCUA_IMAGE_MASTODON:-duplexcua-web-mastodon:dev}
+    container_name: ${DUPLEXCUA_ENV_MASTODON_PROJECT:-duplexcua-mastodon}-sidekiq
+    init: true
+    command: ["bundle", "exec", "sidekiq"]
+    environment:
+      <<: *mastodon-env
+      DUPLEXCUA_SERVICE_PEERS: "http://db:8877,http://redis:8877"
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks: [internal]
+    volumes:
+      - system:/opt/mastodon/public/system
+    restart: "no"
+
+  streaming:
+    image: ${DUPLEXCUA_IMAGE_MASTODON_STREAMING:-duplexcua-web-mastodon-streaming:dev}
+    container_name: ${DUPLEXCUA_ENV_MASTODON_PROJECT:-duplexcua-mastodon}-streaming
+    init: true
+    command: ["node", "./streaming/index.js"]
+    environment:
+      <<: *mastodon-env
+      BIND: 0.0.0.0
+      PORT: "4000"
+      DUPLEXCUA_SERVICE_PEERS: "http://sidekiq:8877"
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks: [internal]
+    restart: "no"
+
+  proxy:
+    image: ${DUPLEXCUA_IMAGE_MASTODON_PROXY:-duplexcua-web-mastodon-proxy:dev}
+    container_name: ${DUPLEXCUA_ENV_MASTODON_PROJECT:-duplexcua-mastodon}-proxy
+    init: true
+    environment:
+      MASTODON_PUBLIC_HOST: "${DUPLEXCUA_ENV_MASTODON_HOST:-172.17.0.1}:${DUPLEXCUA_ENV_MASTODON_PORT:-19200}"
+      DUPLEXCUA_SERVICE_PEERS: "http://streaming:8877"
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+    depends_on:
+      web:
+        condition: service_healthy
+      streaming:
+        condition: service_started
+    networks: [internal, outside]
+    ports:
+      - "0.0.0.0:${DUPLEXCUA_ENV_MASTODON_PORT:-19200}:80"
+      - "${DUPLEXCUA_ENV_BIND:-127.0.0.1}:${DUPLEXCUA_ENV_MASTODON_CONTROL_PORT:-19277}:8877"
+    restart: "no"
+
+networks:
+  internal:
+    internal: true
+  outside: {}
+
+volumes:
+  system: {}

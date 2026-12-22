@@ -1,0 +1,6 @@
+# Gemini Live (docs/protocols/gemini_live.md).
+name: my-gemini-live
+protocol: gemini_live
+model: your-model-id
+endpoint: wss://your-gateway.example/ws/live       # delete this line to use the provider's own endpoint
+api_key_env: GEMINI_API_KEY      # the NAME of the environment variable that holds your key

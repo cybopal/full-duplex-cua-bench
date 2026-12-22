@@ -1,0 +1,56 @@
+# TastyIgniter with its database and an offline geocoder. The web container's service resets the database
+# container first and restarts the site clock when the site answers again.
+# Reset and state reads go through the environment service (env-api v1, port 8877 in the container).
+name: ${DUPLEXCUA_ENV_DINING_PROJECT:-duplexcua-dining}
+
+services:
+  db:
+    image: ${DUPLEXCUA_IMAGE_DINING_DB:-duplexcua-web-dining-db:dev}
+    container_name: ${DUPLEXCUA_ENV_DINING_PROJECT:-duplexcua-dining}-db
+    init: true
+    environment:
+      MARIADB_ROOT_PASSWORD: "${DUPLEXCUA_ENV_DINING_DB_ROOT_PASSWORD:-Fdbench-Dining-Root-2026}"
+      MARIADB_DATABASE: tastyigniter
+      TZ: UTC
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-name-resolve
+      - --innodb-log-file-size=16M
+      - --innodb-buffer-pool-size=256M
+    ports:
+      - "0.0.0.0:${DUPLEXCUA_ENV_DINING_DB_PORT:-19633}:3306"
+    restart: "no"
+
+  web:
+    image: ${DUPLEXCUA_IMAGE_DINING:-duplexcua-web-dining:dev}
+    container_name: ${DUPLEXCUA_ENV_DINING_PROJECT:-duplexcua-dining}-web
+    init: true
+    depends_on:
+      - db
+      - geocoder
+    environment:
+      APP_URL: "http://${DUPLEXCUA_ENV_DINING_DOMAIN:-172.17.0.1:19600}"
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_DATABASE: tastyigniter
+      DB_USERNAME: root
+      DB_PASSWORD: "${DUPLEXCUA_ENV_DINING_DB_ROOT_PASSWORD:-Fdbench-Dining-Root-2026}"
+      DB_PREFIX: ti_
+      SESSION_DRIVER: database
+      FDBENCH_TODAY: "${DUPLEXCUA_ENV_DINING_TODAY:-2027-06-15}"
+      TZ: UTC
+      DUPLEXCUA_SERVICE_PEERS: "http://db:8877"
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+    ports:
+      - "0.0.0.0:${DUPLEXCUA_ENV_DINING_PORT:-19600}:80"
+      - "${DUPLEXCUA_ENV_BIND:-127.0.0.1}:${DUPLEXCUA_ENV_DINING_CONTROL_PORT:-19677}:8877"
+    restart: "no"
+
+  # Offline stand-in for Nominatim / OSRM (address -> coordinates for delivery areas); 
+  geocoder:
+    image: ${DUPLEXCUA_IMAGE_DINING_GEOCODER:-duplexcua-web-dining-geocoder:dev}
+    container_name: ${DUPLEXCUA_ENV_DINING_PROJECT:-duplexcua-dining}-geocoder
+    restart: "no"

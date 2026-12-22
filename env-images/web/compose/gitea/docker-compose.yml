@@ -1,0 +1,33 @@
+# Gitea in one container.
+# Reset and state reads go through the environment service (env-api v1, port 8877 in the container).
+name: ${DUPLEXCUA_ENV_GITEA_PROJECT:-duplexcua-gitea}
+
+services:
+  gitea:
+    image: ${DUPLEXCUA_IMAGE_GITEA:-duplexcua-web-gitea:dev}
+    container_name: ${DUPLEXCUA_ENV_GITEA_PROJECT:-duplexcua-gitea}
+    init: true
+    environment:
+      GITEA__database__DB_TYPE: sqlite3
+      GITEA__security__INSTALL_LOCK: "true"
+      GITEA__server__ROOT_URL: "${DUPLEXCUA_ENV_GITEA_ROOT_URL:-http://localhost:13000/}"
+      GITEA__server__HTTP_PORT: "3000"
+      GITEA__server__DISABLE_SSH: "true"
+      GITEA__server__START_SSH_SERVER: "false"
+      GITEA__server__OFFLINE_MODE: "true"
+      GITEA__service__DISABLE_REGISTRATION: "true"
+      GITEA__service__REQUIRE_SIGNIN_VIEW: "false"
+      GITEA__service__ENABLE_NOTIFY_MAIL: "false"
+      GITEA__mailer__ENABLED: "false"
+      GITEA__picture__DISABLE_GRAVATAR: "true"
+      GITEA__openid__ENABLE_OPENID_SIGNIN: "false"
+      GITEA__openid__ENABLE_OPENID_SIGNUP: "false"
+      GITEA__actions__ENABLED: "false"
+      GITEA__indexer__ISSUE_INDEXER_TYPE: db
+      GITEA__log__LEVEL: Warn
+      TZ: UTC
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+    ports:
+      - "0.0.0.0:${DUPLEXCUA_ENV_GITEA_PORT:-13000}:3000"
+      - "${DUPLEXCUA_ENV_BIND:-127.0.0.1}:${DUPLEXCUA_ENV_GITEA_CONTROL_PORT:-13077}:8877"
+    restart: "no"

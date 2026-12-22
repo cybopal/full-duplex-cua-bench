@@ -1,0 +1,8 @@
+# Preserve original upstream bytes, including historical encodings and spacing.
+copyright/*.txt -text -whitespace
+common-licenses/*.txt -text -whitespace
+fts-xapian-COPYING.txt -text -whitespace
+docker-mailserver-MIT.txt -text -whitespace
+rspamd-LICENSE.md -text -whitespace
+# The Postfix notice uses seven equals signs as a heading underline.
+copyright/postfix.txt conflict-marker-size=12

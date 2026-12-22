@@ -1,0 +1,8 @@
+# A realtime front model that speaks with the user and delegates the task to a planner model
+# (docs/protocols/delegating_realtime.md).
+name: my-delegating-model
+protocol: delegating_realtime
+model: your-front-model-id
+planner: your-planner-model-id
+endpoint: wss://your-gateway.example/v1/live/sessions   # delete this line to use the provider's own endpoint
+api_key_env: OPENAI_API_KEY      # the NAME of the environment variable that holds your key

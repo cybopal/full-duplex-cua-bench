@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "duplexcua"
+description = "DuplexCUA-Bench: a benchmark for full-duplex voice computer-use agents"
+readme = "README.md"
+requires-python = ">=3.12"
+license = {text = "Apache-2.0"}
+dynamic = ["version"]
+dependencies = [
+    "aiohttp>=3.9",
+    "audioop-lts>=0.2.1; python_version >= '3.13'",
+    "numpy>=1.26",
+    "huggingface_hub>=0.34",
+    "pyyaml>=6",
+    "playwright>=1.48",
+    "mcp>=2",
+]
+
+[project.optional-dependencies]
+# The cascade and audio-input-LLM protocols detect speech locally with the Silero VAD model.
+cascade = ["onnxruntime>=1.17", "silero-vad>=5"]
+test = ["pytest>=7"]
+
+[project.scripts]
+duplexcua = "duplexcua.cli.main:run_cli"
+
+[tool.setuptools.dynamic]
+version = {attr = "duplexcua.__version__"}
+
+[tool.setuptools.packages.find]
+include = ["duplexcua*"]
+
+[tool.setuptools.package-data]
+"duplexcua.envs.macos.prompts" = ["*.json"]
+"duplexcua.envs.web.prompts" = ["*.json"]
+"duplexcua.scoring.data" = ["*/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--import-mode=importlib"
+
+[tool.setuptools.data-files]
+"share/duplexcua/macos" = ["env-images/macos/*.py"]
+"share/duplexcua/macos/guest" = ["env-images/macos/guest/*.py"]
+"share/duplexcua/macos/guest/inspection" = ["env-images/macos/guest/inspection/*.py"]
+"share/duplexcua/macos/guest/guard" = ["env-images/macos/guest/guard/*.py", "env-images/macos/guest/guard/deny.json"]
+"share/duplexcua/macos/support/common" = ["env-images/macos/support/common/*.py"]
+"share/duplexcua/macos/support/notes" = ["env-images/macos/support/notes/*.py", "env-images/macos/support/notes/*.js"]
+"share/duplexcua/macos/support/reminders" = ["env-images/macos/support/reminders/*.py", "env-images/macos/support/reminders/*.js"]
+"share/duplexcua/macos/support/textedit" = ["env-images/macos/support/textedit/*.py", "env-images/macos/support/textedit/*.js"]

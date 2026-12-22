@@ -1,0 +1,8 @@
+# Qwen-Audio Live on a DashScope workspace, or a server that speaks the same protocol
+# (docs/protocols/qwen.md).
+name: my-qwen-live
+protocol: qwen_live
+model: your-model-id
+host: your-workspace.example     # your workspace's host name; for a compatible server use instead
+                                 #   endpoint: wss://your-server.example/api-ws/v1/live
+api_key_env: DASHSCOPE_API_KEY   # the NAME of the environment variable that holds your key

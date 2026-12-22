@@ -1,0 +1,55 @@
+# PrestaShop with its database. The database container's service restores the database and writes the store's
+# public domain into it; the web container keeps running.
+# Reset and state reads go through the environment service (env-api v1, port 8877 in the container).
+name: ${DUPLEXCUA_ENV_SHOP_PROJECT:-duplexcua-shop}
+
+services:
+  db:
+    image: ${DUPLEXCUA_IMAGE_SHOP_DB:-duplexcua-web-shop-db:dev}
+    init: true
+    container_name: ${DUPLEXCUA_ENV_SHOP_PROJECT:-duplexcua-shop}-db
+    environment:
+      DUPLEXCUA_SERVICE_STOP_SIGNAL: KILL
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+      MARIADB_ROOT_PASSWORD: "${DUPLEXCUA_ENV_SHOP_DB_ROOT_PASSWORD:-Fdbench-Shop-Root-2026}"
+      TZ: UTC
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+      - --skip-name-resolve
+      - --innodb-log-file-size=16M
+      - --innodb-buffer-pool-size=256M
+      - --sql-mode=NO_ENGINE_SUBSTITUTION
+    ports:
+      - "${DUPLEXCUA_ENV_BIND:-127.0.0.1}:${DUPLEXCUA_ENV_SHOP_CONTROL_PORT:-17777}:8877"
+      # The state checks connect through the Docker bridge gateway.
+      - "${DUPLEXCUA_ENV_SHOP_DB_BIND:-172.17.0.1}:${DUPLEXCUA_ENV_SHOP_DB_PORT:-17733}:3306"
+    restart: "no"
+
+  web:
+    image: ${DUPLEXCUA_IMAGE_SHOP_WEB:-duplexcua-web-shop-web:dev}
+    init: true
+    container_name: ${DUPLEXCUA_ENV_SHOP_PROJECT:-duplexcua-shop}-web
+    depends_on:
+      - db
+    environment:
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+      DB_SERVER: db
+      DB_NAME: prestashop
+      DB_USER: root
+      DB_PASSWD: "${DUPLEXCUA_ENV_SHOP_DB_ROOT_PASSWORD:-Fdbench-Shop-Root-2026}"
+      DB_PREFIX: ps_
+      PS_INSTALL_AUTO: "0"
+      PS_INSTALL_DB: "0"
+      PS_DOMAIN: "${DUPLEXCUA_ENV_SHOP_DOMAIN:-172.17.0.1:17700}"
+      PS_LANGUAGE: en
+      PS_COUNTRY: US
+      PS_FOLDER_ADMIN: admin-fdbench
+      PS_FOLDER_INSTALL: install-fdbench
+      ADMIN_MAIL: fdbench-admin@example.com
+      ADMIN_PASSWD: "${DUPLEXCUA_ENV_SHOP_ADMIN_PASSWORD:-Fdbench-Admin-2026}"
+      PS_ENABLE_SSL: "0"
+      TZ: UTC
+    ports:
+      - "0.0.0.0:${DUPLEXCUA_ENV_SHOP_PORT:-17700}:80"
+    restart: "no"

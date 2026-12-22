@@ -1,0 +1,6 @@
+# Seeduplex full-duplex dialogue (docs/protocols/seeduplex.md).
+name: my-seeduplex
+protocol: seeduplex
+model: your-model-version
+endpoint: wss://your-gateway.example/api/v3/duplex/realtime/dialogue   # delete this line to use the provider's own endpoint
+api_key_env: SEED_SPEECH_API_KEY # the NAME of the environment variable that holds your key

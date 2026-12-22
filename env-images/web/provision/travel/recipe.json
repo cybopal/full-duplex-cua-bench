@@ -1,0 +1,58 @@
+{
+ "app": "travel",
+ "title": "QloApps 1.6.1",
+ "about": "The package ships this application as two empty runtime images. Its software is installed on the user's host from the pinned upstream source archive, the package's seed scripts fill it, and the result is stored as two local images on top of the runtime images.",
+ "web_image": "TRAVEL",
+ "db_image": "TRAVEL_DB",
+ "images": ["TRAVEL", "TRAVEL_DB"],
+ "source": {
+  "url": "https://codeload.github.com/Qloapps/QloApps/tar.gz/950b37ed1c044f2252149aa09ca7f9adeb97991e",
+  "sha256": "7530035a7e6e7e11f306aac89969235976a7df0f8c4c76541398ad374e5a4abc",
+  "root": "QloApps-950b37ed1c044f2252149aa09ca7f9adeb97991e",
+  "files": 10197,
+  "max_bytes": 67108864
+ },
+ "site": "/home/qloapps/www/QloApps",
+ "site_owner": 1000,
+ "site_user": "qloapps",
+ "database": "qloapps",
+ "db_args": ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_general_ci", "--skip-name-resolve",
+             "--innodb-log-file-size=16M", "--innodb-buffer-pool-size=256M", "--sql-mode=NO_ENGINE_SUBSTITUTION"],
+ "install": {
+  "directory": "install",
+  "command": ["php", "index_cli.php", "--domain=127.0.0.1", "--db_server=127.0.0.1", "--db_user=root",
+              "--db_password={db_password}", "--db_name=qloapps", "--db_create=1", "--prefix=qlo_",
+              "--name=Cedar Stays", "--country=us", "--language=en", "--timezone=UTC", "--firstname=Fdbench",
+              "--lastname=Admin", "--email=fdbench-admin@example.com", "--password=Fdbench-Admin-2026",
+              "--newsletter=0", "--send_email=0"],
+  "installed_file": "config/settings.inc.php"
+ },
+ "catalog": {"script": "seed_catalog.php", "lists": {"errors": 0, "hotels": 4}},
+ "serve": ["bash", "-ec", "echo 'date.timezone = UTC' > /etc/php/7.4/apache2/conf.d/99-fdbench.ini; /fdbench-travel/fake_today.sh; exec env LD_PRELOAD=/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1 apache2ctl -D FOREGROUND"],
+ "serve_port": 80,
+ "seed": {
+  "modules": {"fdbench/envs/travel/client.py": "client.py", "fdbench/envs/travel/seed.py": "seed.py",
+              "fdbench/envs/shop/client.py": "shop_client.py"},
+  "entry": "fdbench.envs.travel.seed",
+  "env": {"FDBENCH_TRAVEL_HOST": "127.0.0.1", "FDBENCH_TRAVEL_DOMAIN": "127.0.0.1", "FDBENCH_TRAVEL_PORT": "80",
+          "FDBENCH_TRAVEL_DB_PORT": "3306", "FDBENCH_TRAVEL_DB_ROOT_PASSWORD": "{db_password}"}
+ },
+ "stop": ["apache2ctl", "-C", "ServerName localhost", "-k", "stop"],
+ "clean_sql": "UPDATE qlo_configuration SET value='' WHERE name='PS_SMARTY_CONSOLE_KEY'; UPDATE qlo_customer SET passwd=''; UPDATE qlo_employee SET passwd='';",
+ "clear_tables": ["qlo_log", "qlo_connections", "qlo_connections_source", "qlo_connections_page",
+                  "qlo_webservice_account", "qlo_webservice_permission"],
+ "stats": {"sql": "SELECT (SELECT COUNT(*) FROM qlo_orders),(SELECT COUNT(*) FROM qlo_htl_room_type),(SELECT COUNT(*) FROM qlo_htl_branch_info)",
+           "expect": "6\t17\t4"},
+ "web_select": {"script": "select_web.py", "arguments": ["travel", "/home/qloapps/www/QloApps"]},
+ "web_digest": "d7520d55094b35d00200558d569fcbfd7979107958258d1f761e619b573f2c96",
+ "grants_sql": "CREATE USER 'fdbench_ro'@'%' IDENTIFIED BY 'Fdbench-Travel-RO-2026';\nGRANT SELECT ON qloapps.* TO 'fdbench_ro'@'%';\nUPDATE qloapps.qlo_configuration SET value=HEX(RANDOM_BYTES(16)) WHERE name IN ('PS_SMARTY_CONSOLE_KEY','PS_SECURITY_TOKEN');\n",
+ "seed_root": "/opt/fdcua/seed",
+ "seed_id_file": "/opt/fdcua/seed/ID",
+ "inputs": {
+  "seed.py": "browser/fdbench/envs/travel/seed.py",
+  "client.py": "browser/fdbench/envs/travel/client.py",
+  "shop_client.py": "browser/fdbench/envs/shop/client.py",
+  "seed_catalog.php": "browser/fdbench/envs/travel/seed_catalog.php",
+  "select_web.py": "browser/fdbench/envs/_control/web/select_web.py"
+ }
+}

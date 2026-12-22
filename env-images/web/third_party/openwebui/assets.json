@@ -1,0 +1,57 @@
+[
+  {
+    "asset": "sentence-transformers/all-MiniLM-L6-v2/model.safetensors",
+    "sha256": "53aa51172d142c89d9012cce15ae4d6cc0ca6895895114379cacb4fab128d9db",
+    "source": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/tree/1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
+  },
+  {
+    "asset": "TaylorAI/bge-micro-v2/model.safetensors",
+    "sha256": "792472b64c3ca1c725e55f6a9d2a58143d4ce6b3ffde05bf55bc8427cb3733c8",
+    "source": "https://huggingface.co/TaylorAI/bge-micro-v2/tree/3edf6d7de0faa426b09780416fe61009f26ae589"
+  },
+  {
+    "asset": "Systran/faster-whisper-base/model.bin",
+    "sha256": "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9",
+    "source": "https://huggingface.co/Systran/faster-whisper-base/tree/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66"
+  },
+  {
+    "asset": "faster_whisper/assets/silero_vad_v6.onnx",
+    "sha256": "4cbf549b8326f60f80f2536d9eefeb450a9abe83365a098031c89719f1be17d2",
+    "source": "https://pypi.org/project/faster-whisper/1.2.1/"
+  },
+  {
+    "asset": "onnxruntime/datasets/logreg_iris.onnx",
+    "sha256": "8224784c98d73412d9fd99abcd57a38568bd590980d0fbe5916464531c52e8fc",
+    "source": "https://pypi.org/project/onnxruntime/1.26.0/"
+  },
+  {
+    "asset": "onnxruntime/datasets/mul_1.onnx",
+    "sha256": "71f431c4e9321ec6fbeb158d02ed240459a7dcc98673fa79a4f439ce42efaf10",
+    "source": "https://pypi.org/project/onnxruntime/1.26.0/"
+  },
+  {
+    "asset": "onnxruntime/datasets/sigmoid.onnx",
+    "sha256": "5340aba67a7e3475162ad794378af55f1718f55f9a5d74b4af60ecc7f7a624b6",
+    "source": "https://pypi.org/project/onnxruntime/1.26.0/"
+  },
+  {
+    "asset": "rapidocr/models/PP-OCRv6_det_small.onnx",
+    "sha256": "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f",
+    "source": "https://pypi.org/project/rapidocr/3.10.0/"
+  },
+  {
+    "asset": "rapidocr/models/PP-OCRv6_rec_small.onnx",
+    "sha256": "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884",
+    "source": "https://pypi.org/project/rapidocr/3.10.0/"
+  },
+  {
+    "asset": "rapidocr/models/ch_ppocr_mobile_v2.0_cls_mobile.onnx",
+    "sha256": "e47acedf663230f8863ff1ab0e64dd2d82b838fceb5957146dab185a89d6215c",
+    "source": "https://pypi.org/project/rapidocr/3.10.0/"
+  },
+  {
+    "asset": "cl100k_base.tiktoken",
+    "sha256": "223921b76ee99bde995b7ff738513eef100fb51d18c93597a113bcffe865b2a7",
+    "source": "https://openaipublic.blob.core.windows.net/encodings/cl100k_base.tiktoken"
+  }
+]

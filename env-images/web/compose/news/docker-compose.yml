@@ -1,0 +1,61 @@
+# WordPress with its database. The database container's service restores the database; the web container keeps
+# running.
+# Reset and state reads go through the environment service (env-api v1, port 8877 in the container).
+name: ${DUPLEXCUA_ENV_NEWS_PROJECT:-duplexcua-news}
+
+services:
+  db:
+    image: ${DUPLEXCUA_IMAGE_NEWS_DB:-duplexcua-web-news-db:dev}
+    container_name: ${DUPLEXCUA_ENV_NEWS_PROJECT:-duplexcua-news}-db
+    init: true
+    environment:
+      MARIADB_ROOT_PASSWORD: "${DUPLEXCUA_ENV_NEWS_DB_ROOT_PASSWORD:-Fdbench-News-Root-2026}"
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: Fdbench-News-WP-2026
+      TZ: UTC
+      # The data directory is replaced right after the stop, so the database is killed rather than shut down.
+      DUPLEXCUA_SERVICE_STOP_SIGNAL: KILL
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_520_ci
+      - --skip-name-resolve
+      - --innodb-log-file-size=16M
+      - --innodb-buffer-pool-size=128M
+    ports:
+      - "0.0.0.0:${DUPLEXCUA_ENV_NEWS_DB_PORT:-19533}:3306"
+      - "${DUPLEXCUA_ENV_BIND:-127.0.0.1}:${DUPLEXCUA_ENV_NEWS_CONTROL_PORT:-19577}:8877"
+    restart: "no"
+
+  web:
+    image: ${DUPLEXCUA_IMAGE_NEWS_WEB:-duplexcua-web-news-web:dev}
+    container_name: ${DUPLEXCUA_ENV_NEWS_PROJECT:-duplexcua-news}-web
+    init: true
+    depends_on:
+      - db
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: Fdbench-News-WP-2026
+      WORDPRESS_TABLE_PREFIX: wp_
+      TZ: UTC
+      # Links follow the host the browser used (the Docker bridge gateway or localhost), so
+      # WordPress never redirects to a "canonical" host the client cannot reach. The PHP command line has no HTTP_HOST.
+      WORDPRESS_CONFIG_EXTRA: |
+        $$fdbench_host = isset($$_SERVER['HTTP_HOST']) ? $$_SERVER['HTTP_HOST'] : '172.17.0.1:${DUPLEXCUA_ENV_NEWS_PORT:-19500}';
+        define('WP_HOME', 'http://' . $$fdbench_host);
+        define('WP_SITEURL', 'http://' . $$fdbench_host);
+        define('WP_HTTP_BLOCK_EXTERNAL', true);
+        define('DISABLE_WP_CRON', true);
+        define('AUTOMATIC_UPDATER_DISABLED', true);
+        define('WP_AUTO_UPDATE_CORE', false);
+        define('DISALLOW_FILE_EDIT', true);
+        define('WP_DEFAULT_THEME', 'twentytwentyfive');
+      # The data directory is replaced right after the stop, so the server is killed rather than shut down.
+      DUPLEXCUA_SERVICE_STOP_SIGNAL: KILL
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+    ports:
+      - "0.0.0.0:${DUPLEXCUA_ENV_NEWS_PORT:-19500}:80"
+    restart: "no"

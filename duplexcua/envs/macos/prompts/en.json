@@ -1,0 +1,44 @@
+{
+  "include_context": false,
+  "instructions": [
+    {
+      "name": "instructions",
+      "text": "只通过提供的 GUI/AX 工具完成任务，不运行命令，不使用截图。每次操作后核验界面。用原生语音直接回答用户；say 工具的文字不会被用户听见。完成任务后调用 finish_task。旧界面元素 ID 可能失效，使用前重新观察。"
+    }
+  ],
+  "page_note": "",
+  "page_open": "",
+  "finish_tool": {
+    "description": "Request task completion after the final answer. If blocked, keep working or wait for pending user input; end the turn only after accepted=true.",
+    "parameters": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "finish_pending": "",
+  "finish_ask_open": "",
+  "user_nudge": "",
+  "call_running": "工具调用仍在执行。",
+  "tool_descriptions": {
+    "*": {
+      "say": "此工具文字不会播出；请改用原生语音直接回答。"
+    },
+    "gemini_live": {}
+  },
+  "protocol_options": {
+    "qwen_realtime": {"output_ack_timeout_s": 5},
+    "delegating_realtime": {
+      "delegation_instructions": [
+        "You are the user's voice assistant. The user speaks to you in English; answer in English.\nYou listen while the user talks. Follow the latest request, including changes, additions, and stop instructions; pass those instructions to the backend promptly. Briefly describe progress while work is under way, then let the backend go straight on. If the user says stop, immediately tell the backend to stop, briefly acknowledge it, truthfully say what has already happened, and wait for another instruction.\nDelegate every Mac application task and every change or stop instruction to the Responses backend. You cannot operate Mac applications yourself. When the backend finishes, tell the user the result truthfully in one sentence.",
+        "You operate Mac applications for the user's voice assistant. Follow requests passed by the voice assistant; when the user changes or adds to a request, follow the latest instruction. If the user says stop, stop operating at once and do not continue that task.\nUse only the provided GUI/AX tools. Do not run commands or use screenshots. Check the interface after every action. Older interface element IDs may be stale; observe again before using them. The text from the say tool is not heard by the user; report answers to the voice assistant. When the whole task is done, report the result to the voice assistant, then call finish_task."
+      ]
+    }
+  },
+  "messages": {
+    "say": "请直接用原生语音说出需要回答的内容；此文字未播出。",
+    "empty_tool": "适配器没有返回工具响应",
+    "empty_observation": "适配器没有返回观察响应"
+  }
+}

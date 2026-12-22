@@ -1,0 +1,7 @@
+# A self-hosted voice-chat server of the Nemotron family (docs/protocols/nemotron.md).
+name: my-voicechat
+protocol: nemotron
+model: your-model-id
+endpoint: wss://your-server.example/v1/realtime
+# api_key_env: MY_MODEL_API_KEY  # only when your server wants a key (default: none is sent unless
+#                                # DUPLEXCUA_MODEL_API_KEY is set)

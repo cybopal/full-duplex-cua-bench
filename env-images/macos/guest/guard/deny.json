@@ -1,0 +1,135 @@
+{
+  "bundle_ids": [
+    "com.apple.Terminal",
+    "com.googlecode.iterm2",
+    "dev.warp.Warp-Stable",
+    "com.mitchellh.ghostty",
+    "net.kovidgoyal.kitty",
+    "org.alacritty",
+    "com.github.wez.wezterm",
+    "com.apple.ScriptEditor2",
+    "com.apple.Automator",
+    "com.apple.shortcuts",
+    "com.apple.dt.Xcode",
+    "ai.elementlabs.lmstudio"
+  ],
+  "app_names": [
+    "Terminal",
+    "iTerm",
+    "iTerm2",
+    "Warp",
+    "Ghostty",
+    "kitty",
+    "Alacritty",
+    "WezTerm",
+    "Script Editor",
+    "Automator",
+    "Shortcuts",
+    "Xcode",
+    "LM Studio"
+  ],
+  "executable_names": [
+    "Terminal",
+    "iTerm2",
+    "Warp",
+    "ghostty",
+    "kitty",
+    "alacritty",
+    "wezterm-gui",
+    "Script Editor",
+    "Automator",
+    "Shortcuts",
+    "Xcode",
+    "LM Studio"
+  ],
+  "code_entry_apps": {
+    "com.microsoft.VSCode": {
+      "identifier": [
+        "(^|[. -])terminal([. -]|$)",
+        "^workbench.panel.repl"
+      ],
+      "title": [
+        "^(Integrated Terminal|Terminal)(?: [0-9]+)?$"
+      ]
+    },
+    "com.microsoft.VSCodeInsiders": {
+      "identifier": [
+        "(^|[. -])terminal([. -]|$)",
+        "^workbench.panel.repl"
+      ],
+      "title": [
+        "^(Integrated Terminal|Terminal)(?: [0-9]+)?$"
+      ]
+    },
+    "com.todesktop.230313mzl4w4u92": {
+      "identifier": [
+        "(^|[. -])terminal([. -]|$)",
+        "^workbench.panel.repl"
+      ],
+      "title": [
+        "^(Integrated Terminal|Terminal)(?: [0-9]+)?$"
+      ]
+    },
+    "org.libreoffice.script": {
+      "title": [
+        "^(?:LibreOffice )?Basic(?: IDE)?(?: - .*)?$",
+        "^(?:LibreOffice )?(?:Basic |Python )?Macros?(?: Organizer)?$",
+        "^(?:LibreOffice )?(?:Macro|Macro Organizer|Basic Macro|Python Macro)$",
+        "^(?:.* - )?LibreOffice Basic$",
+        "^(?:Macro Selector|Run Macro|Select Macro|Run Macro|Select Macro|Macro Selector)(?:[ .…].*)?$"
+      ],
+      "identifier": [
+        "(?i)(?:macro|basctl|basicide)(?:dialog|editor|organizer)",
+        "(?i)(?:macroselector|runmacro|selectmacro|cui/ui/scriptselector)"
+      ]
+    },
+    "com.google.Chrome": {
+      "title": [
+        "(?:DevTools|Developer Tools|Web Inspector|Browser Console|Web Console|Developer Tools|Developer Tools|Web Inspector|Web Console)"
+      ],
+      "identifier": [
+        "(?i)(?:devtools|webinspector|web-inspector|browserconsole)"
+      ]
+    },
+    "com.google.Chrome.canary": {
+      "title": [
+        "(?:DevTools|Developer Tools|Web Inspector|Browser Console|Web Console|Developer Tools|Developer Tools|Web Inspector|Web Console)"
+      ],
+      "identifier": [
+        "(?i)(?:devtools|webinspector|web-inspector|browserconsole)"
+      ]
+    },
+    "com.microsoft.edgemac": {
+      "title": [
+        "(?:DevTools|Developer Tools|Web Inspector|Browser Console|Web Console|Developer Tools|Developer Tools|Web Inspector|Web Console)"
+      ],
+      "identifier": [
+        "(?i)(?:devtools|webinspector|web-inspector|browserconsole)"
+      ]
+    },
+    "org.mozilla.firefox": {
+      "title": [
+        "(?:DevTools|Developer Tools|Web Inspector|Browser Console|Web Console|Developer Tools|Developer Tools|Web Inspector|Web Console)"
+      ],
+      "identifier": [
+        "(?i)(?:devtools|webinspector|web-inspector|browserconsole)"
+      ]
+    },
+    "com.apple.Safari": {
+      "title": [
+        "(?:DevTools|Developer Tools|Web Inspector|Browser Console|Web Console|Developer Tools|Developer Tools|Web Inspector|Web Console)"
+      ],
+      "identifier": [
+        "(?i)(?:devtools|webinspector|web-inspector|browserconsole)"
+      ]
+    },
+    "com.apple.SafariTechnologyPreview": {
+      "title": [
+        "(?:DevTools|Developer Tools|Web Inspector|Browser Console|Web Console|Developer Tools|Developer Tools|Web Inspector|Web Console)"
+      ],
+      "identifier": [
+        "(?i)(?:devtools|webinspector|web-inspector|browserconsole)"
+      ]
+    }
+  }
+}

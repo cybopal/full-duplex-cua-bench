@@ -1,0 +1,6 @@
+# Grok Voice (docs/protocols/grok.md).
+name: my-grok-voice
+protocol: grok
+model: your-model-id
+endpoint: wss://your-gateway.example/v1/realtime   # delete this line to use the provider's own endpoint
+api_key_env: XAI_API_KEY         # the NAME of the environment variable that holds your key

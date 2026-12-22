@@ -1,0 +1,36 @@
+cff-version: 1.2.0
+message: >-
+  Please cite the DuplexCUA-Bench technical report and report the code version,
+  the dataset revision, the judge model and any changes to the evaluation.
+type: software
+title: DuplexCUA-Bench
+version: 1.0.0
+license: Apache-2.0
+repository-code: https://github.com/cybopal/full-duplex-cua-bench
+url: https://huggingface.co/datasets/cybopal/full-duplex-cua-bench
+authors:
+  - name: CyboPal Lab
+preferred-citation:
+  type: report
+  title: "DuplexCUA-Bench: Benchmarking Full-Duplex Voice Agents for Computer Use"
+  institution:
+    name: CyboPal Lab
+  authors:
+    - family-names: Pan
+      given-names: Jingduo
+    - family-names: Yang
+      given-names: Kaidi
+    - family-names: Wang
+      given-names: Junfang
+    - family-names: Song
+      given-names: Xinxin
+    - family-names: Shi
+      given-names: Yinan
+    - family-names: Wang
+      given-names: Xiangyu
+    - family-names: Jueluo
+      given-names: Yawei
+    - family-names: Cheng
+      given-names: Yuxiao
+    - family-names: Yang
+      given-names: Zhao

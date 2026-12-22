@@ -1,0 +1,15 @@
+This package was debianized by Matthew Grant <grantma@anathoth.gen.nz> on
+Thu, 16 May 2002 17:09:55 +1200.
+
+It was downloaded from ftp://ftp.ibiblio.org/pub/Linux/utils/compress/nomarch-1.3.tar.gz
+
+Upstream Author: Russell Marks <rus@svgalib.org>
+
+Copyright:
+
+Copyright (C) 2001,2001 Russell Marks.
+
+Licensed under GPL version 2.  See /usr/share/common-licenses/GPL-2 in the 
+base-files package.
+
+

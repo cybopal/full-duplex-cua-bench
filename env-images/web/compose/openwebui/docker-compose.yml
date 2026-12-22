@@ -1,0 +1,75 @@
+# Open WebUI with a deterministic stand-in for the model backend.
+# Reset and state reads go through the environment service (env-api v1, port 8877 in the container).
+name: ${DUPLEXCUA_ENV_OPENWEBUI_PROJECT:-duplexcua-openwebui}
+
+services:
+  mockllm:
+    image: ${DUPLEXCUA_IMAGE_OPENWEBUI_MOCK:-duplexcua-web-openwebui-mock:dev}
+    container_name: ${DUPLEXCUA_ENV_OPENWEBUI_PROJECT:-duplexcua-openwebui}-mockllm
+    ports:
+      - "0.0.0.0:${DUPLEXCUA_ENV_OPENWEBUI_MOCK_PORT:-19001}:8000"
+    restart: "no"
+
+  openwebui:
+    image: ${DUPLEXCUA_IMAGE_OPENWEBUI:-duplexcua-web-openwebui:dev}
+    container_name: ${DUPLEXCUA_ENV_OPENWEBUI_PROJECT:-duplexcua-openwebui}
+    init: true
+    depends_on:
+      - mockllm
+    environment:
+      TZ: UTC
+      DATA_DIR: /fdbench/data
+      WEBUI_SECRET_KEY: fdbench-openwebui-secret-2026
+      ENABLE_PERSISTENT_CONFIG: "false"
+      DATABASE_ENABLE_SQLITE_WAL: "false"  # plain rollback journal: the database is copied for the state checks
+      OFFLINE_MODE: "true"
+      HF_HUB_OFFLINE: "1"
+      ENABLE_VERSION_UPDATE_CHECK: "false"
+      ANONYMIZED_TELEMETRY: "false"
+      DO_NOT_TRACK: "true"
+      SCARF_NO_ANALYTICS: "true"
+      RAG_EMBEDDING_MODEL_AUTO_UPDATE: "false"
+      RAG_RERANKING_MODEL_AUTO_UPDATE: "false"
+      WEBUI_URL: "${DUPLEXCUA_ENV_OPENWEBUI_SITE_URL:-}"
+      ENABLE_SIGNUP: "false"
+      DEFAULT_USER_ROLE: user
+      SHOW_ADMIN_DETAILS: "false"
+      # models: only the mock backend; plain users may use every model it lists
+      ENABLE_OLLAMA_API: "false"
+      ENABLE_OPENAI_API: "true"
+      OPENAI_API_BASE_URL: http://mockllm:8000/v1
+      OPENAI_API_KEY: fdbench-mock
+      DEFAULT_MODELS: local-assistant
+      BYPASS_MODEL_ACCESS_CONTROL: "true"
+      ENABLE_EVALUATION_ARENA_MODELS: "false"
+      # background model tasks: the mock answers title generation; the rest is off
+      ENABLE_TITLE_GENERATION: "true"
+      ENABLE_TAGS_GENERATION: "false"
+      ENABLE_FOLLOW_UP_GENERATION: "false"
+      ENABLE_AUTOCOMPLETE_GENERATION: "false"
+      ENABLE_SEARCH_QUERY_GENERATION: "false"
+      ENABLE_RETRIEVAL_QUERY_GENERATION: "false"
+      # features that need the internet or extra services
+      ENABLE_WEB_SEARCH: "false"
+      ENABLE_IMAGE_GENERATION: "false"
+      ENABLE_CODE_EXECUTION: "false"
+      ENABLE_CODE_INTERPRETER: "false"
+      ENABLE_COMMUNITY_SHARING: "false"
+      ENABLE_DIRECT_CONNECTIONS: "false"
+      ENABLE_CHANNELS: "false"
+      ENABLE_MEMORIES: "false"
+      ENABLE_CALENDAR: "false"
+      ENABLE_AUTOMATIONS: "false"
+      ENABLE_USER_WEBHOOKS: "false"
+      AUDIO_STT_ENGINE: webapi
+      # plain users: folders (projects) and sharing them, knowledge and prompts in the workspace
+      USER_PERMISSIONS_FEATURES_FOLDERS: "true"
+      USER_PERMISSIONS_FOLDERS_ALLOW_SHARING: "true"
+      USER_PERMISSIONS_WORKSPACE_KNOWLEDGE_ACCESS: "true"
+      USER_PERMISSIONS_WORKSPACE_PROMPTS_ACCESS: "true"
+      USER_PERMISSIONS_CHAT_SHARE: "true"
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+    ports:
+      - "0.0.0.0:${DUPLEXCUA_ENV_OPENWEBUI_PORT:-19000}:8080"
+      - "${DUPLEXCUA_ENV_BIND:-127.0.0.1}:${DUPLEXCUA_ENV_OPENWEBUI_CONTROL_PORT:-19077}:8877"
+    restart: "no"

@@ -1,0 +1,46 @@
+{
+  "answer": {
+    "binary": "/usr/bin/answer",
+    "commit": "6744295fa888e0621fc9f9a8ace04f1a4daf8554",
+    "dependencies": 122,
+    "go": "go1.25.14",
+    "modified": true,
+    "sha256": "4eb2fee9545137b0d41a31ec6a0a389d0a9f64930b760651c891d9b5fb23375f",
+    "source": "https://codeload.github.com/apache/answer/tar.gz/6744295fa888e0621fc9f9a8ace04f1a4daf8554",
+    "source_sha256": "efb512232739e4129e081e5397de46baeb3cbdf681837c8b27fc721a99a81f2c",
+    "upstream_image": "apache/answer@sha256:5861fa5e32cbd79eecfdbe0af10bdb62b5f5f385895c3755f4bc29ee7153c0e6"
+  },
+  "gitea": {
+    "binary": "/app/gitea/gitea",
+    "commit": "8eefa1f6dedf2488db2c9e12c916e8e51f673160",
+    "dependencies": 233,
+    "go": "go1.22.10",
+    "modified": false,
+    "sha256": "56647c2a9368c81b372e6fd852ac671380469785b91672db63e7b89d59865c7b",
+    "source": "https://codeload.github.com/go-gitea/gitea/tar.gz/8eefa1f6dedf2488db2c9e12c916e8e51f673160",
+    "source_sha256": "3cd918c96a563db6a64e8c9717d556097240de799f9f0948ba50060e6143c190",
+    "upstream_image": "gitea/gitea@sha256:dfc61e347c8b582df918f4556401bf2cecdfbdb56c5282ae9488dd76fca3e41c"
+  },
+  "mattermost": {
+    "binary": "/mattermost/bin/mattermost",
+    "commit": "ce9a13ab94811d0d0d55b515ddb97bab4d4d56d4",
+    "dependencies": 176,
+    "go": "go1.26.10",
+    "modified": true,
+    "sha256": "5e4e8f2f2d273823c36c529cf5e6004b16aadb199740d2274176e4e16f52c347",
+    "source": "https://codeload.github.com/mattermost/mattermost/tar.gz/v10.11.25",
+    "source_sha256": "2238d327527b85cced0eecc6e4528e42fd9905293611b561a8dd1eee2d01a033",
+    "upstream_image": "mattermost/mattermost-team-edition@sha256:ab98ed032b56776774d985969e7c8d0eb613251d49b2e63ea764e444454190fd"
+  },
+  "navidrome": {
+    "binary": "/app/navidrome",
+    "commit": "101145742f4762164202cb4858c9126258bdc463",
+    "dependencies": 96,
+    "go": "go1.27.1",
+    "modified": true,
+    "sha256": "72c43b8ce2e284fd8003f5c1cd51316a6f5a1d188396fda741b450f5f70b6ef2",
+    "source": "https://codeload.github.com/navidrome/navidrome/tar.gz/101145742f4762164202cb4858c9126258bdc463",
+    "source_sha256": "54872a3141cbb2c40ffcff7b6dd57dffe9a45da0358944e1b9c523d4bb0c93ff",
+    "upstream_image": "deluan/navidrome@sha256:59ce76e6e06193fbfbb1736a93b8468227e1ea663fc7b25b1da13fbb97f5197b"
+  }
+}

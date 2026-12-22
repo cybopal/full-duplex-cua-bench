@@ -1,0 +1,36 @@
+# A mail server and the Roundcube webmail. The mail server's service restores the mail store, the server state
+# and the webmail database (a volume shared by both containers).
+# Reset and state reads go through the environment service (env-api v1, port 8877 in the container).
+name: ${DUPLEXCUA_ENV_MAIL_PROJECT:-duplexcua-mail}
+
+services:
+  mailserver:
+    image: ${DUPLEXCUA_IMAGE_MAIL_MAILSERVER:-duplexcua-web-mail-mailserver:dev}
+    container_name: ${DUPLEXCUA_ENV_MAIL_PROJECT:-duplexcua-mail}-mailserver
+    hostname: mail.example.com
+    environment:
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+    ports:
+      - "0.0.0.0:${DUPLEXCUA_ENV_MAIL_SMTP_PORT:-18625}:25"
+      - "0.0.0.0:${DUPLEXCUA_ENV_MAIL_IMAP_PORT:-18643}:143"
+      - "0.0.0.0:${DUPLEXCUA_ENV_MAIL_SUBMISSION_PORT:-18687}:587"
+      - "0.0.0.0:${DUPLEXCUA_ENV_MAIL_SIEVE_PORT:-18690}:4190"
+      - "${DUPLEXCUA_ENV_BIND:-127.0.0.1}:${DUPLEXCUA_ENV_MAIL_CONTROL_PORT:-18677}:8877"
+    volumes:
+      - roundcube-db:/var/roundcube/db
+    restart: "no"
+
+  roundcube:
+    image: ${DUPLEXCUA_IMAGE_MAIL_ROUNDCUBE:-duplexcua-web-mail-roundcube:dev}
+    container_name: ${DUPLEXCUA_ENV_MAIL_PROJECT:-duplexcua-mail}-roundcube
+    depends_on:
+      mailserver:
+        condition: service_healthy
+    ports:
+      - "0.0.0.0:${DUPLEXCUA_ENV_MAIL_HTTP_PORT:-18680}:80"
+    volumes:
+      - roundcube-db:/var/roundcube/db
+    restart: "no"
+
+volumes:
+  roundcube-db:

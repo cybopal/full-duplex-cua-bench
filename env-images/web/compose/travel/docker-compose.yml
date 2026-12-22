@@ -1,0 +1,41 @@
+# QloApps with its database. The web container's service resets the database container first, whose service
+# writes the store's public domain into the restored database.
+# Reset and state reads go through the environment service (env-api v1, port 8877 in the container).
+name: ${DUPLEXCUA_ENV_TRAVEL_PROJECT:-duplexcua-travel}
+
+services:
+  db:
+    image: ${DUPLEXCUA_IMAGE_TRAVEL_DB:-duplexcua-web-travel-db:dev}
+    container_name: ${DUPLEXCUA_ENV_TRAVEL_PROJECT:-duplexcua-travel}-db
+    init: true
+    environment:
+      MARIADB_ROOT_PASSWORD: "${DUPLEXCUA_ENV_TRAVEL_DB_ROOT_PASSWORD:-Fdbench-Travel-Root-2026}"
+      TZ: UTC
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+      - --skip-name-resolve
+      - --innodb-log-file-size=16M
+      - --innodb-buffer-pool-size=256M
+      - --sql-mode=NO_ENGINE_SUBSTITUTION
+    ports:
+      - "0.0.0.0:${DUPLEXCUA_ENV_TRAVEL_DB_PORT:-19733}:3306"
+    restart: "no"
+
+  web:
+    image: ${DUPLEXCUA_IMAGE_TRAVEL:-duplexcua-web-travel:dev}
+    container_name: ${DUPLEXCUA_ENV_TRAVEL_PROJECT:-duplexcua-travel}-web
+    init: true
+    depends_on:
+      - db
+    environment:
+      TZ: UTC
+      DB_PASSWORD: "${DUPLEXCUA_ENV_TRAVEL_DB_ROOT_PASSWORD:-Fdbench-Travel-Root-2026}"
+      FDBENCH_TODAY: "${DUPLEXCUA_ENV_TRAVEL_TODAY:-2027-06-15}"
+      DUPLEXCUA_SERVICE_PEERS: "http://db:8877"
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+    ports:
+      - "0.0.0.0:${DUPLEXCUA_ENV_TRAVEL_PORT:-19700}:80"
+      - "${DUPLEXCUA_ENV_BIND:-127.0.0.1}:${DUPLEXCUA_ENV_TRAVEL_CONTROL_PORT:-19777}:8877"
+    restart: "no"

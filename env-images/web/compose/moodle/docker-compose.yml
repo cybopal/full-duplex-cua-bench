@@ -1,0 +1,63 @@
+# Moodle with its database.
+# Reset and state reads go through the environment service (env-api v1, port 8877 in the container).
+name: ${DUPLEXCUA_ENV_MOODLE_PROJECT:-duplexcua-moodle}
+
+services:
+  db:
+    image: ${DUPLEXCUA_IMAGE_MOODLE_DB:-duplexcua-web-moodle-db:dev}
+    container_name: ${DUPLEXCUA_ENV_MOODLE_PROJECT:-duplexcua-moodle}-db
+    init: true
+    environment:
+      POSTGRES_USER: moodle
+      POSTGRES_PASSWORD: moodle
+      POSTGRES_DB: moodle
+      PGDATA: /var/lib/postgresql/data/pgdata
+      TZ: UTC
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+    # The data is disposable (a reset restores the seed), so durability is traded for speed.
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "moodle", "-d", "moodle"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+    restart: "no"
+
+  moodle:
+    image: ${DUPLEXCUA_IMAGE_MOODLE:-duplexcua-web-moodle:dev}
+    container_name: ${DUPLEXCUA_ENV_MOODLE_PROJECT:-duplexcua-moodle}
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SITE_URL: "${DUPLEXCUA_ENV_MOODLE_ROOT_URL:-http://172.17.0.1:17000}"
+      # nginx listens on 8080 inside while the site URL says 17000; without this Moodle redirects every request
+      # to the "correct" port forever. Links are still generated from SITE_URL.
+      REVERSEPROXY: "true"
+      DB_TYPE: pgsql
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: moodle
+      DB_USER: moodle
+      DB_PASS: moodle
+      DB_PREFIX: mdl_
+      MOODLE_USERNAME: fdbench-admin
+      MOODLE_PASSWORD: Fdbench-Admin-2026
+      MOODLE_EMAIL: fdbench-admin@example.com
+      MOODLE_SITENAME: Cedar_Learning  # no spaces: the image passes it unquoted; the seed sets the real name
+      MOODLE_LANGUAGE: en
+      SMTP_HOST: ""
+      SMTP_USER: ""
+      SMTP_PASSWORD: ""
+      AUTO_UPDATE_MOODLE: "false"
+      SYNC_MOODLE_CODE: never
+      DEBUG: "false"
+      date_timezone: UTC
+      TZ: UTC
+      DUPLEXCUA_SERVICE_PEERS: "http://db:8877"
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+    ports:
+      - "0.0.0.0:${DUPLEXCUA_ENV_MOODLE_PORT:-17000}:8080"
+      - "${DUPLEXCUA_ENV_BIND:-127.0.0.1}:${DUPLEXCUA_ENV_MOODLE_CONTROL_PORT:-17077}:8877"
+    restart: "no"

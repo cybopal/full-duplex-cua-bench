@@ -1,0 +1,41 @@
+# Navidrome in one container.
+# Reset and state reads go through the environment service (env-api v1, port 8877 in the container).
+name: ${DUPLEXCUA_ENV_NAVIDROME_PROJECT:-duplexcua-navidrome}
+
+services:
+  navidrome:
+    image: ${DUPLEXCUA_IMAGE_NAVIDROME:-duplexcua-web-navidrome:dev}
+    container_name: ${DUPLEXCUA_ENV_NAVIDROME_PROJECT:-duplexcua-navidrome}
+    init: true
+    environment:
+      TZ: UTC
+      ND_PORT: "4533"
+      ND_MUSICFOLDER: /music
+      ND_DATAFOLDER: /data
+      ND_LOGLEVEL: info
+      ND_ENABLEEXTERNALSERVICES: "false"
+      ND_ENABLEINSIGHTSCOLLECTOR: "false"
+      ND_LASTFM_ENABLED: "false"
+      ND_LISTENBRAINZ_ENABLED: "false"
+      ND_DEEZER_ENABLED: "false"
+      ND_AGENTS: ""
+      ND_ENABLEGRAVATAR: "false"
+      ND_PLUGINS_ENABLED: "false"
+      ND_ENABLESHARING: "false"
+      ND_ENABLEDOWNLOADS: "false"
+      ND_AUTOIMPORTPLAYLISTS: "false"
+      ND_ENABLEUSEREDITING: "false"
+      ND_ENABLEARTWORKUPLOAD: "false"
+      ND_SCANNER_SCANONSTARTUP: "${DUPLEXCUA_ENV_NAVIDROME_SCAN_ON_STARTUP:-false}"
+      ND_SCANNER_SCHEDULE: "0"
+      ND_SCANNER_WATCHERWAIT: "0"
+      ND_SESSIONTIMEOUT: "72h"
+      ND_AUTHREQUESTLIMIT: "0"  # the evaluation code signs in many times a minute
+      ND_DEFAULTLANGUAGE: en
+      ND_DEFAULTTHEME: Light
+      ND_UIWELCOMEMESSAGE: ""
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+    ports:
+      - "0.0.0.0:${DUPLEXCUA_ENV_NAVIDROME_PORT:-19400}:4533"
+      - "${DUPLEXCUA_ENV_BIND:-127.0.0.1}:${DUPLEXCUA_ENV_NAVIDROME_CONTROL_PORT:-19477}:8877"
+    restart: "no"

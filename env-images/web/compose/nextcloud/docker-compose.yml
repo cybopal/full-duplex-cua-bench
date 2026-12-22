@@ -1,0 +1,96 @@
+# Nextcloud with its database and Redis on an internal network; only the relay container is published.
+# Reset and state reads go through the environment service (env-api v1, port 8877 in the container).
+name: ${DUPLEXCUA_ENV_NEXTCLOUD_PROJECT:-duplexcua-nextcloud}
+
+services:
+  db:
+    image: ${DUPLEXCUA_IMAGE_NEXTCLOUD_DB:-duplexcua-web-nextcloud-db:dev}
+    container_name: ${DUPLEXCUA_ENV_NEXTCLOUD_PROJECT:-duplexcua-nextcloud}-db
+    init: true
+    dns: [127.0.0.1]
+    environment:
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: nextcloud-db-2026
+      TZ: UTC
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "nextcloud", "-d", "nextcloud"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+    restart: "no"
+
+  redis:
+    image: ${DUPLEXCUA_IMAGE_NEXTCLOUD_REDIS:-duplexcua-web-nextcloud-redis:dev}
+    container_name: ${DUPLEXCUA_ENV_NEXTCLOUD_PROJECT:-duplexcua-nextcloud}-redis
+    init: true
+    dns: [127.0.0.1]
+    environment:
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+    restart: "no"
+
+  app:
+    image: ${DUPLEXCUA_IMAGE_NEXTCLOUD:-duplexcua-web-nextcloud:dev}
+    container_name: ${DUPLEXCUA_ENV_NEXTCLOUD_PROJECT:-duplexcua-nextcloud}
+    init: true
+    dns: [127.0.0.1]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: nextcloud
+      POSTGRES_USER: nextcloud
+      POSTGRES_PASSWORD: nextcloud-db-2026
+      REDIS_HOST: redis
+      NEXTCLOUD_ADMIN_USER: "${DUPLEXCUA_ENV_NEXTCLOUD_ADMIN_USER:-fdbench-admin}"
+      NEXTCLOUD_ADMIN_PASSWORD: "${DUPLEXCUA_ENV_NEXTCLOUD_ADMIN_PASSWORD:-Fdbench-Admin-2026}"
+      NEXTCLOUD_TRUSTED_DOMAINS: "localhost 127.0.0.1 172.17.0.1 ${DUPLEXCUA_ENV_NEXTCLOUD_HOST:-}"
+      APACHE_DISABLE_REWRITE_IP: "1"
+      PHP_MEMORY_LIMIT: 1G
+      TZ: UTC
+      DUPLEXCUA_SERVICE_PEERS: "http://db:8877,http://redis:8877"
+      DUPLEXCUA_SERVICE_TOKEN: "${DUPLEXCUA_ENV_TOKEN:-}"
+    restart: "no"
+
+  # Reuse the bundled nginx binary. Do not run Mastodon's entrypoint or load its config.
+  ingress:
+    image: ${DUPLEXCUA_IMAGE_MASTODON_PROXY:-duplexcua-web-mastodon-proxy:dev}
+    depends_on: [app]
+    networks: [edge, default]
+    user: "65534:65534"
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=1m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    sysctls:
+      net.ipv4.ip_forward: "0"
+    dns: [127.0.0.1]
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        cat >/tmp/nginx.conf <<'EOF'
+        pid /tmp/nginx.pid;
+        error_log stderr warn;
+        events {}
+        stream {
+          server { listen 8080; proxy_pass app:80; }
+          server { listen 8877; proxy_pass app:8877; }
+        }
+        EOF
+        exec nginx -e stderr -c /tmp/nginx.conf -g 'daemon off;'
+    ports:
+      - "127.0.0.1:${DUPLEXCUA_ENV_NEXTCLOUD_PORT:-14080}:8080"
+      - "${DUPLEXCUA_ENV_BIND:-127.0.0.1}:${DUPLEXCUA_ENV_NEXTCLOUD_CONTROL_PORT:-14077}:8877"
+    restart: "no"
+
+networks:
+  default:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  edge: {}
