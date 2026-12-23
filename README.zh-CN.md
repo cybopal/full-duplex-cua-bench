@@ -190,7 +190,7 @@ uv run duplexcua score --judge judge.yaml
 }
 ```
 
-报告成绩时请注明代码版本、数据集版本和裁判模型。运行目录中保存了这三项信息。[`CITATION.cff`](CITATION.cff) 提供了机器可读的引用信息。
+报告成绩时，请注明代码版本和数据集版本。如使用了裁判模型，也请注明模型名称。
 
 ## 致谢
 

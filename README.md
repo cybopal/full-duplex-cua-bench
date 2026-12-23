@@ -190,7 +190,7 @@ Please keep task texts, transcripts and recordings out of public issues in this 
 }
 ```
 
-With a result, please report the code version, the dataset revision and the judge model. All three are stored in the run directory. [`CITATION.cff`](CITATION.cff) has the same reference in machine-readable form.
+When reporting results, include the code version, dataset revision, and judge model, if used.
 
 ## Authors and acknowledgments
 
