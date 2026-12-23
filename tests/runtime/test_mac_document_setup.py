@@ -68,6 +68,32 @@ def test_extended_setup_rejects_redirected_documents(tmp_path, monkeypatch):
         extended.roots("impress", {"workspace": str(workspace), "pdf_paths": [str(tmp_path / "elsewhere")]})
 
 
+@pytest.mark.parametrize("app", ["calc", "impress"])
+def test_office_distinguishes_missing_export_from_pdf_probe_failure(tmp_path, monkeypatch, app):
+    import sys
+    from duplexcua.matching import text_tiers
+
+    monkeypatch.syspath_prepend(str(ROOT))
+    monkeypatch.setitem(sys.modules, "guest.text_tiers", text_tiers)
+    office = importlib.import_module("guest.office")
+    monkeypatch.setattr(office, "running", lambda: False)
+    monkeypatch.setattr(office.office_files, "list_lo_presenting_windows", lambda: ([], None))
+    missing = str(tmp_path / "pending.pdf")
+    state = office.collect(app, {"pdf_paths": [missing]})
+    assert state["collect_ok"] and not state["collect_errors"]
+    assert state["pdfs"] == {missing: None}
+
+    broken = str(tmp_path / "broken.pdf")
+    inspect_pdf = office.office_files.inspect_pdf
+    monkeypatch.setattr(
+        office.office_files, "inspect_pdf",
+        lambda p: {"pdf_probe_error": "read failed"} if str(p) == broken else inspect_pdf(p),
+    )
+    state = office.collect(app, {"pdf_paths": [missing, broken]})
+    assert not state["collect_ok"]
+    assert state["collect_errors"] == ["read failed"]
+
+
 def test_macro_uses_only_packaged_code_and_temporary_settings(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT))
     monkeypatch.setenv("HOME", str(tmp_path.resolve()))

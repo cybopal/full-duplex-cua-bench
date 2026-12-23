@@ -137,7 +137,11 @@ def collect(app, config):
             ):
                 requested.add(str(entry))
     data = office_files.collect(dict(config, pdf_paths=sorted(requested)))
-    errors = [p["pdf_probe_error"] for p in data["pdfs"].values() if p.get("pdf_probe_error")]
+    # A requested export can be absent before or after the trial. Preserve None for scoring.
+    errors = [
+        pdf["pdf_probe_error"] for pdf in data["pdfs"].values()
+        if pdf is not None and pdf.get("pdf_probe_error")
+    ]
     windows_error = data.pop("lo_presenting_windows_error")
     if windows_error:
         errors.append(windows_error)
