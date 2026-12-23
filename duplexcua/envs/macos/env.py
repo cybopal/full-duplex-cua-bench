@@ -62,12 +62,14 @@ def extra_config(config, state, target):
 
 
 class MacEnvironment:
-    def __init__(self, provider, digest, card, bases, *, deny=(), client=None, file_target=None):
+    def __init__(self, provider, digest, card, bases, *, deny=(), client=None, file_target=None, reader=None):
         self.provider = provider
         self.client = client if client is not None else GuestClient(provider, digest)
         self.card = card
         self.deny = list(deny)
         self.file_target = file_target
+        self.reader = reader
+        self.reader_events = frozenset((reader[0],)) if reader else frozenset()
         self.messages = load_prompts(MACOS_PROFILE.prompts, "en").messages
         self.renderer = Renderer()
         self.lock = asyncio.Lock()
@@ -210,10 +212,14 @@ class MacEnvironment:
         self.samples += 1
         sample = StateSample(result["ok"], self.samples, start, end, result["complete"])
         if sample.ok:
-            digest = result["digest"]
+            from .prerequisite import ready
+
+            digest = {"ready_events": []}
+            if self.reader and sample.complete and ready(self.reader, self.initial[0], result["state"]):
+                digest["ready_events"].append(self.reader[0])
             self.latest = dict(t=end, hash=_digest(json.dumps(digest, sort_keys=True).encode()), digest=digest)
         self.trace.log("state_sample", seq=sample.seq, ok=sample.ok, complete=sample.complete,
-                       start_t=start, end_t=end, digest=result.get("digest"))
+                       start_t=start, end_t=end, digest=digest if sample.ok else None)
         return sample
 
     def _record(self, kind, **fields):

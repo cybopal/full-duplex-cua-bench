@@ -13,14 +13,16 @@ from duplexcua.api import AgentSession
 from duplexcua.runner import model_profile
 from duplexcua.runner.batch import LEDGER_FILE, RUN_FILE, Batch, BatchError, run_lock
 from duplexcua.runner.budget import RunLimits, Spent, read_spent
-from duplexcua.runner.plan import PLAN_FILE, build_plan, check_resume, dataset_identity, read_plan, select_items, write_plan
+from duplexcua.runner.plan import PLAN_FILE, build_plan, check_resume, dataset_identity, read_plan, write_plan
 from duplexcua.runner.voices import bind_voices
 from duplexcua.tasks import Dataset, data_root
 
 from . import report
-from .env import parse_local_images, parse_subnet, require_linux, require_runnable
+from .tasks import select_items
+from .env import parse_local_images, parse_subnet, require_linux, require_web
 from .errors import UserError
 from .host import preflight
+from .hub import file_sha256
 from .judge import NO_JUDGE, require
 
 LANGUAGES = ("en", "zh")
@@ -87,6 +89,18 @@ def higher_limit(limits: RunLimits, used: Spent) -> str:
         value = limits.max_connection_s if spent < limits.max_connection_s else 2 * spent
         options.append(f"--max-connection-seconds {math.ceil(value)}")
     return " ".join(options)
+
+
+def _macos_runtime(root, plans, voice, env_root):
+    from duplexcua.envs.macos import image
+    from duplexcua.envs.macos.suite import MacosRuntime
+
+    try:
+        image.check_host(Path.home())
+        _, config = image.verified_deployment(env_root)
+        return MacosRuntime(deployment=config, dataset=root, bases=plans, source=voice)
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+        raise UserError(str(exc), "Prepare a seed with duplexcua env up macos and run duplexcua doctor --suite macos.") from exc
 
 
 class _WebEnvironment:
@@ -158,9 +172,17 @@ def run(*, suite: str, model: str, tasks: str, language: str = "en", voice: str 
     ``max_cost_usd`` and ``max_connection_s`` limit what the run directory uses in total. ``probe``: send a live judge
     one harmless test request before the trials.
 
-    ``runtime`` and ``session_factory`` replace the Web deployment and the model sessions (tests).
+    ``runtime`` and ``session_factory`` replace the deployment and the model sessions (tests).
     """
-    require_runnable(suite)
+    if suite == "macos":
+        if language != "en":
+            raise UserError("the macOS suite requires --lang en")
+        if base_port is not None or subnet or local_images or keep_env:
+            raise UserError("--base-port, --subnet, --local-image and --keep-env apply to Web deployments only")
+        if jobs != 1:
+            raise UserError("macOS runs one trial at a time, use --jobs 1")
+    else:
+        require_web(suite)
     if jobs != 1:
         raise UserError("--jobs: this version runs one trial at a time",
                         "For several workers, deploy once with `duplexcua env up web` and start one run per "
@@ -181,13 +203,31 @@ def run(*, suite: str, model: str, tasks: str, language: str = "en", voice: str 
                             f"The model profile reads the API key from it: export {variable}=...")
     limits = run_limits(max_cost_usd, max_connection_s, profile)
     judge_config = model_profile.load_judge(judge)
-    require(judge_config, probe)
+    if suite != "macos":
+        require(judge_config, probe)
     root = data_root(data)
     dataset = Dataset(root)
-    item_ids = select_items(dataset, suite, language, tasks)
     cards = dataset.cards(suite, language)
-    voices = bind_voices(root, suite, language, voice, cards, item_ids)
     environment = None
+    if suite == "macos":
+        from duplexcua.envs.macos.suite import setup_problem
+        from duplexcua.envs.macos.plans import load_plans
+        from duplexcua.envs.macos.clips import bind_clips
+
+        plans = load_plans(root)
+        item_ids = select_items(dataset, suite, language, tasks, plans=plans)
+        base_tasks = dataset.base_tasks(suite)
+        unsupported = [(i, problem) for i in item_ids if (problem := setup_problem(cards[i], plans, base_tasks))]
+        if unsupported:
+            item, problem = unsupported[0]
+            raise UserError(f"{len(unsupported)} unsupported macOS item(s), including {item} ({problem})",
+                            "List runnable items with duplexcua tasks list --suite macos --tasks supported.")
+        voices = bind_clips(root, voice, {i: cards[i] for i in item_ids})
+        runtime = runtime or _macos_runtime(root, plans, voice, env_root)
+        log(f"macOS selection covers {len(item_ids)} of {len(cards)} items.")
+    else:
+        item_ids = select_items(dataset, suite, language, tasks)
+        voices = bind_voices(root, suite, language, voice, cards, item_ids)
     if runtime is None:
         environment = _WebEnvironment([cards[i] for i in item_ids], env_root=env_root, base_port=base_port,
                                       subnet=subnet, local_images=list(local_images or []), keep=keep_env, log=log)
@@ -199,7 +239,23 @@ def run(*, suite: str, model: str, tasks: str, language: str = "en", voice: str 
     item_cap = platform_profile.budget.trial_cap_usd if profile.reports_cost else None
     factory = session_factory or profile.create_session
     # The adapter name a trial records is the protocol of its session; constructing one opens no connection.
-    adapter = profile.create_session().info.protocol if session_factory is None else profile.protocol
+    adapter = profile.protocol
+    if session_factory is None:
+        info = profile.create_session().info
+        adapter = info.protocol
+        if suite == "macos":
+            from duplexcua.runner.link import LocalVoiceLink
+
+            try:
+                LocalVoiceLink.validate_audio(info, platform_profile.audio)
+            except ValueError as exc:
+                raise UserError(str(exc), "Use a protocol compatible with macOS queued audio.") from exc
+    if suite == "macos":
+        # Even a local dataset without a fetch receipt must match the original setup on resume.
+        identity = {**identity, "setup_sha256": file_sha256(root / "env/macos/plans.json"),
+                    "base_tasks_sha256": file_sha256(root / "tasks/macos/base_tasks.json"),
+                    "items_sha256": file_sha256(root / "tasks/macos/en.jsonl")}
+        require(judge_config, probe)
     plan = build_plan(suite=suite, language=language, voice=voice, tasks=tasks, item_ids=item_ids,
                       model=profile.public(), model_digest=profile.digest(), adapter=adapter, system=profile.name,
                       profile=platform_profile, dataset=dataset_identity(root), environment=identity,
@@ -235,13 +291,15 @@ def run(*, suite: str, model: str, tasks: str, language: str = "en", voice: str 
             if environment is not None:
                 runtime = environment.start()
             batch = Batch(out_dir, plan, cards, runtime=runtime, session_factory=factory,
-                          libraries=voices.libraries, effect_field_tiers=dataset.effect_field_tiers(suite),
+                          libraries=voices.libraries,
+                          effect_field_tiers=dataset.effect_field_tiers(suite) if suite == "web" else None,
                           meta=meta, profile=platform_profile, limits=limits, log=log, credential_env=variable)
             try:
                 result = batch.run(resume=resume)
             except BatchError as exc:
+                check = "doctor --suite macos" if suite == "macos" else "env status web"
                 raise UserError(str(exc), f"The run can be continued with --resume once the environment works: "
-                                          f"check it with `duplexcua env status {suite}`.") from None
+                                          f"check it with `duplexcua {check}`.") from None
         finally:
             if environment is not None:
                 environment.stop()

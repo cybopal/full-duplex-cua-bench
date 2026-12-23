@@ -1,12 +1,10 @@
 # macOS environment service
 
-Version 1.0.0 supports [Lume seed preparation and environment checks](../../docs/environments/macos.md). New scored macOS runs are unavailable.
+See the [macOS guide](../../docs/environments/macos.md) to prepare a Lume seed, check the environment and run scored trials.
 
-The guest service exposes accessibility tools and supports setup and state collection in a single workspace
-for Finder, Preview, Obsidian and Visual Studio Code. Notes, Reminders and TextEdit have setup workers and native state readers.
-Clock, Contacts and Stickies accept application-specific actions and collect native state.
-For these applications, `gui` receives an ordered list of named operations and positional arguments.
-Setup and state collection are limited to the applications listed above. The service does not support paired tasks.
+The guest service exposes accessibility tools and sets up and collects state for the 14 macOS applications.
+For trials that combine two tasks in the same application, the service prepares both tasks in a single clone.
+The host selects the setup plans from the dataset and checks support before starting a batch.
 
 The service validates the application and restricts file imports to the trial workspace.
 The readers use an independent accessibility client in an isolated interpreter. Their UI operations
@@ -39,6 +37,7 @@ channel ends the trial. Tool errors are ordinary results with `ok=false` and can
 - `setup` accepts an application and its setup and collection parameters. `collect` reads initial state
   before the application audit and final state after sealing it. `collect.extra` reads a separate
   collection configuration only after sealing.
+- `sample` reads state during a trial to check prerequisites for an interjection.
 - `audit.start` settles the desktop, enables accessibility flags and starts an independent process.
   The process observes application launches and code entry panels and subscribes to exec, fork and
   exit events through the guest's existing eslogger grant. It keeps a projection without command

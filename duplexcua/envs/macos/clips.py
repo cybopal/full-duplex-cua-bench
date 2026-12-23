@@ -79,3 +79,30 @@ class ManifestClips:
             first, end = (int(voiced[0]), int(voiced[-1]) + 1) if voiced.size else (0, 0)
         piece = ClipPiece(samples / 32768, first, end)
         return UserClip("", (piece,), samples.size / SAMPLE_RATE, first / SAMPLE_RATE, file=name, sha256=digest)
+
+
+def bind_clips(root, source, cards):
+    """Verify every selected recording before boot and pin the manifests for resume."""
+    from duplexcua.runner.voices import VoiceBinding, VoiceError
+
+    manifests = root / "manifests/macos"
+    if source not in ("human", "synthetic"):
+        raise VoiceError("expected human or synthetic audio")
+    files = ["clips.json"] + (["speech_bounds.json"] if source == "human" else [])
+    try:
+        data = {f: (manifests / f).read_bytes() for f in files}
+        hashes = {f: hashlib.sha256(raw).hexdigest() for f, raw in data.items()}
+        records = json.loads(data["clips.json"])[source]
+        bounds = json.loads(data.get("speech_bounds.json", b"{}"))
+        audio = root / "audio/macos" / source
+        for item_id, card in cards.items():
+            clips = ManifestClips(audio, records[item_id], bounds)
+            for field in ("opening", "events"):
+                for index in range(len(card[field])):
+                    if f"{field}[{index}]" not in clips.records:
+                        raise ValueError(f"missing recording for {item_id} {field}[{index}]")
+            for name in clips.by_name:
+                clips.resolve(name)
+    except (OSError, ValueError, KeyError, TypeError, wave.Error, EOFError) as exc:
+        raise VoiceError(f"invalid macOS {source} recordings: {exc}") from exc
+    return VoiceBinding(source, {i: audio for i in cards}, hashes)

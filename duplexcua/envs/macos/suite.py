@@ -1,4 +1,4 @@
-"""Batch integration for isolated development trials on a single Mac."""
+"""Batch integration for isolated scored trials on a single Mac."""
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
@@ -12,11 +12,27 @@ from .clips import ManifestClips
 from .env import MacEnvironment
 from .plans import load_plans
 from .profile import MACOS_PROFILE
+from .prerequisite import reader_rule
 from .provider import HostUnavailable, LumeProvider
 from .service import GuestMismatch
 
-UNAVAILABLE = ("the macOS suite cannot be run with this release. You can prepare a seed, check the "
-               "environment, list items and score recorded trials. See docs/environments/macos.md")
+
+def setup_problem(card, bases, tasks=None):
+    """Preflight the entire selection before opening any model session."""
+    if card["task_id"] not in bases:
+        return "missing setup plan"
+    if card["type"] in ("switch", "insert"):
+        other = card["expect"]["to_task"]
+        if other not in bases:
+            return "missing paired setup plan"
+        if bases[other]["app"] != bases[card["task_id"]]["app"]:
+            return "paired setup requires one application"
+    if any(ev["trigger"].get("require_prerequisite") for ev in card.get("events", ())):
+        try:
+            reader_rule(card, (tasks or {})[card["task_id"]])
+        except (KeyError, ValueError, TypeError):
+            return "missing prerequisite reader"
+    return None
 
 
 class MacosRuntime:
@@ -25,25 +41,29 @@ class MacosRuntime:
     profile = MACOS_PROFILE
     fatal = (GuestMismatch, HostUnavailable)
 
-    def __init__(self, *, deployment=None, bases=None, dataset=None, source="human", deny=()) -> None:
-        if deployment is None or dataset is None:
-            raise SuiteUnavailable(UNAVAILABLE)
+    def __init__(self, *, deployment, dataset, bases=None, source="human", deny=()) -> None:
         self.deployment = deployment
         self.dataset, self.source = Path(dataset), source
         self.bases = load_plans(self.dataset) if bases is None else bases
         self.deny = tuple(deny)
+        self._tasks = None
+
+    def reader_tasks(self, card):
+        if any(ev["trigger"].get("require_prerequisite") for ev in card.get("events", ())):
+            if self._tasks is None:
+                from duplexcua.tasks import Dataset
+                self._tasks = Dataset(self.dataset).base_tasks("macos")
+            return self._tasks
+        return {}
 
     def identity(self):
         return {key: self.deployment[key] for key in ("origin", "service_digest")}
 
     def apps(self, card):
-        keys = [card["task_id"]]
-        if card["type"] in ("switch", "insert"):
-            raise SuiteUnavailable("paired macOS setup is not yet supported")
-        missing = [key for key in keys if key not in self.bases]
-        if missing:
-            raise SuiteUnavailable(f"missing setup plans for {', '.join(missing)}")
-        return tuple(self.bases[key]["app"] for key in keys)
+        problem = setup_problem(card, self.bases, self.reader_tasks(card))
+        if problem:
+            raise SuiteUnavailable(f"{card['task_id']}: {problem}")
+        return (self.bases[card["task_id"]]["app"],)
 
     def environment(self, card, policy):
         config = self.deployment
@@ -53,7 +73,9 @@ class MacosRuntime:
         if card.get("macos", {}).get("extra_collect") is not None:
             path = self.dataset / "tasks/macos/scoring/new_file_targets.json"
             target = json.loads(path.read_bytes()).get(card["item_id"])
-        return MacEnvironment(provider, config["service_digest"], card, self.bases, deny=self.deny, file_target=target)
+        reader = reader_rule(card, self.reader_tasks(card).get(card["task_id"]))
+        return MacEnvironment(provider, config["service_digest"], card, self.bases, deny=self.deny, file_target=target,
+                              reader=reader)
 
     @asynccontextmanager
     async def voice_context(self, session_factory, item_id, directory, work):

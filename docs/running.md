@@ -19,7 +19,7 @@ Run commands from the repository root after [installation](quickstart.md#2-insta
 | Score a run, again or for the first time | `duplexcua score [RUN_DIR] [--judge FILE]` |
 | Print a report, as text or JSON | `duplexcua report [RUN_DIR] [--json]` |
 
-`run` uses English and human speech by default. For the macOS suite, items can be listed, recorded trials can be scored, the seed can be prepared (`env pull macos`, `env up macos`) and the environment can be checked (`doctor --suite macos`). `run` refuses `macos` in this version: see [macOS environment](environments/macos.md).
+`run` defaults to the Web suite, English and human speech. For [macOS trials](environments/macos.md#running-a-scored-trial), pass `--suite macos` and select supported English items.
 
 ### Selecting items
 
@@ -27,7 +27,8 @@ Run commands from the repository root after [installation](quickstart.md#2-insta
 
 | Form | Selects |
 | --- | --- |
-| `all` | every item of the suite and language |
+| `all` | every item of the suite and language. The run stops before starting if it includes an unsupported item |
+| `supported` | macOS items with a setup supported by the installed dataset and runtime |
 | `quickstart` | a subset the dataset defines |
 | `gitea-01-A-control,mail-01-A-correction` | these items |
 | `items.txt` | a file with one item id per line; `#` starts a comment |

@@ -32,17 +32,28 @@ def worker(app):
     if app in NATIVE:
         print(json.dumps(inspect(app, json.load(sys.stdin)), ensure_ascii=False))
         return
+    from .extended import APPS, applies, collect
+    if app in APPS:
+        config = json.load(sys.stdin)
+        if applies(app, config):
+            print(json.dumps(collect(app, config), ensure_ascii=False))
+            return
+        if app in READERS:
+            import io
+            sys.stdin = io.StringIO(json.dumps(config))
     if app not in READERS:
         raise ValueError("unknown collector")
     runpy.run_module("guest.read_" + app, run_name="__main__")
 
 
 def state(app, config):
-    if app not in NATIVE and any(config.get(f"batch{i}") for i in range(3, 8)):
+    from .extended import applies
+    extra = applies(app, config)
+    if not extra and app not in NATIVE and any(config.get(f"batch{i}") for i in range(3, 8)):
         raise ValueError("unsupported collection variant")
-    if app == "finder":
+    if not extra and app == "finder":
         return finder.collect(config)
-    if app not in READERS | NATIVE:
+    if not extra and app not in READERS | NATIVE:
         raise ValueError("collector unavailable")
     def failed(message):
         return dict(app=app, collect_ok=False, collect_errors=[f"{app} collector {message}"])

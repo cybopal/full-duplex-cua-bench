@@ -387,8 +387,7 @@ def test_doctor_reports_every_area(tmp_path, monkeypatch, capsys):
     assert "-> Get it with: duplexcua env pull web" in text and "Fix the failures before running." in text
     assert main(["doctor", "--suite", "macos", "--data", str(data)]) == 1
     mac = capsys.readouterr().out
-    assert "scored macOS runs are unavailable in this version" in mac
-    assert "runtime failure is expected" in mac and "Fix the failures before running." not in mac
+    assert "no macos items" in mac and "Fix the failures before running." in mac
     assert main(["doctor", "--protocols"]) == 0 and "openai_realtime" in capsys.readouterr().out
 
 

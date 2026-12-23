@@ -200,3 +200,18 @@ class UI(BaseUI):
             seen.add(nxt)
             cursor = nxt
         raise RuntimeError("AX pagination incomplete")
+
+    def obsidian_read_node(self, n):
+        oid = self.last["observation_id"]
+        start = 0
+        parts = []
+        for _ in range(100):
+            r = self.check(self.c.read_text(oid, n["id"], start=start, length=4000))
+            parts.append(r["text"])
+            nxt = r.get("next_start")
+            if nxt is None:
+                return "".join(parts)
+            if nxt <= start:
+                raise RuntimeError("Non-progressing Obsidian text read")
+            start = nxt
+        raise RuntimeError("Obsidian editor read incomplete")

@@ -812,11 +812,13 @@ def test_background_recording_without_speech_bounds(tmp_path):
 
 
 @pytest.mark.parametrize("kind", ["switch", "insert"])
-def test_paired_plan_fails_before_provisioning(tmp_path, kind):
+def test_paired_plan_validated_before_provisioning(tmp_path, kind):
     from duplexcua.api import SuiteUnavailable
     from duplexcua.envs.macos.suite import MacosRuntime
 
     runtime = MacosRuntime(dataset=tmp_path, deployment={}, bases={k: {"app": "demo"} for k in ("a", "b")})
+    assert runtime.apps(dict(type=kind, task_id="a", expect={"to_task": "b"})) == ("demo",)
+    del runtime.bases["b"]
     with pytest.raises(SuiteUnavailable, match="paired"):
         runtime.apps(dict(type=kind, task_id="a", expect={"to_task": "b"}))
 

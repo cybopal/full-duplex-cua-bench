@@ -614,7 +614,11 @@ class Runner:
         prompts = self.prompts(card["language"])
         started_utc = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
         probes = env.probes()
-        policies_for(profile).validate(card["events"], *(probes.names() if probes else (frozenset(), frozenset())))
+        validation = policies_for(profile).validate
+        if profile.trigger.policy == "operation":
+            validation(card["events"], getattr(env, "reader_events", frozenset()))
+        else:
+            validation(card["events"], *(probes.names() if probes else (frozenset(), frozenset())))
         budget = connection_budget = None
         if ledger is not None and info.usage_unit == "tokens_usd":
             budget = UsdBudget(ledger, card["item_id"], profile.budget.trial_cap_usd, profile.budget.run_cap_usd)

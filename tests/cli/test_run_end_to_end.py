@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 
-from duplexcua.api import SuiteUnavailable
 from duplexcua.cli import report, run
 from duplexcua.cli.errors import UserError
 from duplexcua.cli.main import main
@@ -104,8 +103,8 @@ def test_requests_that_cannot_run(world):
     tmp_path, model = world
     with pytest.raises(UserError, match="one trial at a time"):
         go(world, Sessions(), [], jobs=4)
-    with pytest.raises(SuiteUnavailable, match="macOS suite cannot be run with this release.*docs/environments/macos.md"):
-        run.run(suite="macos", model=str(model), tasks="all")
+    with pytest.raises(UserError, match="macOS suite requires --lang en"):
+        run.run(suite="macos", model=str(model), tasks="all", language="zh")
     with pytest.raises(UserError, match="holds no run to resume"):
         go(world, Sessions(), [], resume=True, out=str(tmp_path / "nothing"))
     assert main(["run", "--suite", "web", "--model", str(tmp_path / "absent.yaml"), "--tasks", "all"]) == 2

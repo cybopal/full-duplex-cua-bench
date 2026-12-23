@@ -17,7 +17,7 @@ from duplexcua.runner.plan import dataset_identity, subsets
 from duplexcua.tasks import DATA_ENV, Dataset, data_root
 
 from . import host, judge as judge_checks
-from .env import parse_subnet, require_runnable
+from .env import parse_subnet, require_web
 from .errors import UserError
 from .hub import SUMS_FILE, file_sha256
 
@@ -272,7 +272,8 @@ def environment_checks(env_root: str | None = None, which: Callable[[str], str |
     return out
 
 
-def model_checks(path: str, probe: bool = True, handshake: Callable[..., Any] | None = None) -> list[Check]:
+def model_checks(path: str, probe: bool = True, handshake: Callable[..., Any] | None = None,
+                 *, suite: str = "web") -> list[Check]:
     """The model profile, its credentials and, with ``probe``, one protocol handshake."""
     try:
         profile = model_profile.load_model_profile(path)
@@ -289,6 +290,14 @@ def model_checks(path: str, probe: bool = True, handshake: Callable[..., Any] | 
                          "This protocol reads its key from that variable when the endpoint needs one."))
     elif variable:
         out.append(Check("model key", OK, f"${variable} is set"))
+    if suite == "macos":
+        from duplexcua.envs.macos.profile import MACOS_PROFILE
+        from duplexcua.runner.link import LocalVoiceLink
+
+        try:
+            LocalVoiceLink.validate_audio(profile.create_session().info, MACOS_PROFILE.audio)
+        except (ValueError, RuntimeError, ImportError) as exc:
+            return out + [Check("model audio", FAIL, str(exc), "Use a protocol supported by the macOS audio engine.")]
     if not probe:
         return out
     if profile.warnings:
@@ -321,6 +330,20 @@ def judge_check(path: str | None, probe: bool = True) -> Check:
     if problem:
         return Check("judge", FAIL, problem[0], problem[1] + ".")
     return Check("judge", OK, f"{config.model} " + (f"answered at {config.base_url}" if probe else "is configured; not contacted"))
+
+
+def macos_coverage(data):
+    from duplexcua.api import SuiteUnavailable
+    from .tasks import select_items
+
+    try:
+        dataset = Dataset(data)
+        total = len(dataset.cards("macos", "en"))
+        count = len(select_items(dataset, "macos", "en", "supported"))
+    except (ValueError, SuiteUnavailable, OSError) as exc:
+        return Check("runtime", FAIL, str(exc), "Fetch a dataset with macOS setup plans.")
+    return Check("runtime", OK if count == total else WARN, f"{count}/{total} items have supported setups",
+                 "Use --tasks supported to run this subset.")
 
 
 def macos_checks(env_root: str | None) -> list[Check]:
@@ -359,17 +382,16 @@ def doctor(suite: str, *, model: str | None = None, data: str | None = None, rev
                     None if sys.version_info >= (3, 12) else "Use Python 3.12 or newer.")]
     if suite == "macos":
         checks += macos_checks(env_root) + dataset_checks(suite, data, revision)
-        checks.append(Check("runtime", FAIL, "scored macOS runs are unavailable in this version",
-                            "Use this release for environment checks and scoring recorded trials."))
+        checks.append(macos_coverage(data))
     else:
-        require_runnable(suite)
+        require_web(suite)
         from duplexcua.envs.web.deployment import run_command
 
         run = run or run_command
         checks += host_checks() + docker_checks(run) + requirement_checks(data, env_root, base_port, subnet, run)
         checks += dataset_checks(suite, data, revision) + environment_checks(env_root)
     if model is not None:
-        checks += model_checks(model, probe, handshake)
+        checks += model_checks(model, probe, handshake, suite=suite)
     else:
         checks.append(Check("model profile", WARN, "not checked", "Pass --model MODEL.yaml to check your model."))
     return checks + [judge_check(judge, probe)]
@@ -386,7 +408,5 @@ def format_checks(checks: Sequence[Check]) -> str:
     warned = sum(c.status == WARN for c in checks)
     lines.append("")
     summary = "This host is ready." if not failed else "Fix the failures before running."
-    if any(c.name == "runtime" and c.status == FAIL for c in checks):
-        summary = "The macOS runtime failure is expected in this version. Check any other failures separately."
     lines.append(f"{failed} failure(s), {warned} warning(s). {summary}")
     return "\n".join(lines)

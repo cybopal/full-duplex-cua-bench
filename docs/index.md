@@ -11,7 +11,7 @@ Start with the [quickstart](quickstart.md). Read [concepts](concepts.md) when yo
 | [Scoring](scoring.md) | Configure the judge; look up the rules and metrics; see how results relate to the paper |
 | [Data](data.md) | See what the dataset contains, what its license allows and how it is verified |
 | [Web environment](environments/web.md) | Deploy the applications; known limitations |
-| [macOS environment](environments/macos.md) | See what works for macOS in this version and what does not |
+| [macOS environment](environments/macos.md) | Prepare a Lume seed and run scored macOS trials |
 | [Extending](extending.md) | Add a protocol, a check or a platform |
 | [Roadmap](roadmap.md) | See what comes next and which known issues are open |
 | [FAQ](faq.md) | Comparability, judge, cost, data access, reporting problems |

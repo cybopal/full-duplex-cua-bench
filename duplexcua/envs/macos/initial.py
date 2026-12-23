@@ -1,11 +1,14 @@
 """Host-only checks on the freshly collected desktop. No expectations go to the guest."""
 from __future__ import annotations
 
+from pathlib import PurePosixPath
 from typing import Any, Iterator, Mapping, Sequence
 
 from duplexcua.scoring.checks.contacts_cards import without_serialisation_defaults
 from duplexcua.scoring.checks.evidence import registered_condition
-from duplexcua.scoring.checks.guest_files import guest_path
+from duplexcua.scoring.checks.guest_files import guest_path, local_path, url_is_path
+from duplexcua.scoring.checks.music import well_formed
+from duplexcua.scoring.checks.vault import buffer_checks
 from duplexcua.scoring.checks.plain_text import file_text, unix_newlines, without_final_newline
 from duplexcua.scoring.checks.record_changes import collections_equal, ids_by_name, with_member_ids
 from duplexcua.scoring.checks.registry import Check, check
@@ -13,6 +16,100 @@ from duplexcua.scoring.checks.reminders_store import inventory
 from duplexcua.scoring.checks.sections import Collected, collected_records
 
 Record = Mapping[str, Any]
+
+
+def _office(state: Record, spec: Record) -> bool:
+    kind = spec["type"]
+    docs = (state.get("uno") or {}).get("documents") or []
+    doc = next((d for d in docs if url_is_path(d.get("url"), spec["path"])), None)
+    if doc is None:
+        return False
+    if kind.endswith("_doc_open"):
+        return True
+    if kind == "writer_page_count":
+        count = doc.get("page_count")
+        if "equals" in spec:
+            return count == spec["equals"]
+        return count is not None and spec.get("min", 1) <= count <= spec.get("max", 9999)
+    if kind == "writer_has_toc":
+        return len(doc.get("indexes") or []) == int(spec.get("count", 1))
+    if kind == "writer_has_redlines":
+        return all(any(text in (row.get("text") or "") for row in doc.get("redlines") or [])
+                   for text in spec["required_substrings"])
+    if kind == "impress_slide_count":
+        return len(doc.get("slides") or []) == int(spec["equals"])
+    if kind in ("calc_cell_equals", "calc_print_area_exists"):
+        sheet = next((s for s in doc.get("sheets") or [] if s.get("name") == spec["sheet"]), None)
+        if not sheet:
+            return False
+        if kind == "calc_print_area_exists":
+            return bool(sheet.get("print_areas"))
+        row, col = int(spec["row"]), int(spec["col"])
+        rows = sheet.get("rows") or []
+        if not (0 <= row < len(rows) and 0 <= col < len(rows[row])):
+            return False
+        cell, expected = rows[row][col], spec["expected"]
+        if not cell:
+            return False
+        if isinstance(expected, (float, int)):
+            return cell.get("type") == "VALUE" and abs(float(cell.get("value")) - expected) < 1e-6
+        return cell.get("string") == str(expected)
+    raise ValueError("unknown initial document check")
+
+
+def _inventory(side: Collected, spec: Record) -> Iterator[Check]:
+    data = side.data
+    yield check("initial_collection", side.state.get("collect_ok") is True and not side.state.get("collect_errors"))
+    yield check("initial_application", data.get("running") is True and bool(data.get("windows")))
+    yield from _fixtures(data, spec)
+    files = data.get("files", {})
+    for name, digest in spec.get("audio_hashes", {}).items():
+        yield check("audio_fixture:" + name, files.get(name, {}).get("audio", {}).get("pcm_sha256") == digest)
+    for name in spec.get("absent", []):
+        yield check("absent:" + name, name not in files)
+    if spec.get("window_contains"):
+        yield check("initial_target_window", any(spec["window_contains"] in w for w in data.get("windows", [])))
+    if spec["app"] in ("writer", "calc", "impress"):
+        docs = [d for d in data.get("documents", []) if local_path(d.get("url", "")) == spec["document"]]
+        yield check("initial_document_open_saved", len(docs) == 1 and docs[0].get("live") is not None
+                    and docs[0]["live"] == docs[0].get("disk") and not docs[0].get("modified"))
+    if spec["app"] == "music":
+        native = data.get("native") or {}
+        yield check("native_inventory_complete", native.get("complete") is True)
+        playlists = native.get("playlists", [])
+        tracks = {row["id"]: row["title"] for row in native.get("tracks", [])}
+        for name, titles in spec["playlists"].items():
+            hits = [row for row in playlists if row["name"] == name]
+            yield check("playlist:" + name, len(hits) == 1 and [tracks[i] for i in hits[0]["members"]] == titles)
+        for name in spec.get("native_absent", []):
+            yield check("no_target:" + name, not any(row["name"] == name for row in playlists))
+
+
+def _music(side: Collected, spec: Record) -> Iterator[Check]:
+    yield check("initial_complete", registered_condition("collected")(side, {}))
+    yield check("initial_application", registered_condition("running")(side, {})
+                and registered_condition("committed")(side, {}))
+    yield check("initial_file_receipts", registered_condition("file_receipts")(side, {}))
+    yield from _fixtures(side.data, spec)
+    native = side.data.get("native", {})
+    files = side.data["files"]
+    yield check("initial_music_inventory", well_formed(native))
+    tracks = {track["id"]: track for track in native["tracks"]}
+    for name, titles in spec["playlists"].items():
+        hits = [row for row in native["playlists"] if row["name"] == name]
+        yield check("initial_playlist:" + name, len(hits) == 1 and not hits[0]["smart"]
+                    and [tracks[i]["title"] for i in hits[0]["members"]] == titles)
+    for title in sorted({t for titles in spec["playlists"].values() for t in titles}):
+        hits = [track for track in native["tracks"] if track["title"] == title]
+        expected = spec["hashes"][spec["workspace"] + "/" + title + ".wav"]
+        yield check("initial_audio:" + title, len(hits) == 1 and hits[0]["duration"] > 0
+                    and files.get(hits[0]["location"], {}).get("sha256") == expected)
+    for track in native["tracks"]:
+        yield check("library_audio_available:" + track["id"], files.get(track["location"], {}).get("type") == "file")
+    yield check("initial_outputs_absent", registered_condition("exports_absent")(side, spec))
+    if spec.get("new_playlist"):
+        yield check("initial_new_list_absent", not any(
+            row["name"] == spec["new_playlist"] for row in side.data["native"]["playlists"]))
 
 
 def _file(state: Record, spec: Record) -> bool:
@@ -33,6 +130,8 @@ def _file(state: Record, spec: Record) -> bool:
         if entry is None:
             entry = files.get(spec["path"])
         return isinstance(entry, dict) and entry.get("exists") is True
+    if kind.startswith(("writer_", "impress_", "calc_")):
+        return _office(state, spec)
     if kind == "finder_volume_mounted":
         return spec["volume_name"] in ((state.get("volumes") or {}).get("mounted") or [])
     if kind == "finder_mtime_older":
@@ -150,7 +249,7 @@ def _records(side: Collected, spec: Record, *, detailed: bool) -> Iterator[Check
                 unix_newlines(d["live"]) == unix_newlines(d["disk"]) == file_text(files[d["path"]]) for d in docs))
 
 
-def _clock(side: Collected, spec: Record) -> Iterator[Check]:
+def _desktop_inventory(side: Collected, spec: Record) -> Iterator[Check]:
     data = side.data
     for name, condition in (("collection_complete", "collected_with_error_list"), ("application_running", "running"),
                             ("terminal_committed", "committed"), ("file_receipts_valid", "file_receipts_strict")):
@@ -161,6 +260,11 @@ def _clock(side: Collected, spec: Record) -> Iterator[Check]:
         yield check("initial_output_absent:" + path, path not in files)
     owned = {p for p in files if any(p == root or p.startswith(root + "/") for root in spec["owned_roots"])}
     yield check("initial_owned_inventory", owned == set(spec["initial_paths"]))
+    if spec["app"] == "notes":
+        yield from buffer_checks(data, spec)
+        if isinstance(data.get("buffers"), list):
+            yield check("initial_active_note", PurePosixPath(spec["initial_active"]).stem in data.get("visible_titles", []))
+        return
     for collection in ("cities", "alarms"):
         actual = data.get(collection)
         yield check("initial_inventory:" + collection, isinstance(actual, list))
@@ -187,8 +291,12 @@ def _native(state: Record, request: Record) -> Iterator[Check]:
         if not registered_condition("reminders_store_as_declared")(side, params):
             raise ValueError("unexpected initial store")
         yield check("initial_exact", True)
-    elif kind == "clock_inventory":
-        yield from _clock(side, spec)
+    elif kind in ("clock_inventory", "vault_inventory"):
+        yield from _desktop_inventory(side, spec)
+    elif kind == "inventory":
+        yield from _inventory(side, spec)
+    elif kind == "music_inventory":
+        yield from _music(side, spec)
     elif kind in ("records", "detailed_records"):
         yield from _records(side, spec, detailed=kind == "detailed_records")
     else:
@@ -211,7 +319,7 @@ def initial_checks(state: Record, specs: Sequence[Record]) -> dict[str, Any]:
         try:
             group.extend(_native(state, spec))
         except (KeyError, TypeError, ValueError, AttributeError, OverflowError, IndexError, RuntimeError):
-            if spec["type"] not in ("clock_inventory", "reminder_store"):
+            if spec["type"] not in ("clock_inventory", "vault_inventory", "reminder_store"):
                 group.clear()
             group.append(check("initial_required_evidence", False))
         rows.extend(group)

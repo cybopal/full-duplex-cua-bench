@@ -17,7 +17,7 @@ import time
 
 DISKUTIL = "/usr/sbin/diskutil"
 REPO = "cybopal/full-duplex-cua-bench-macos-lume"
-REVISION = "a51a74c9c263dccea810df4c145508bc455bebf7"
+REVISION = "7942d344c0bfd46fd667ffdc58b73526187eae4c"
 SHA256 = "077473af5ac1130f62caf84455c6c89d3f282d7a9d55ad879b5275c7992d17a2"
 ARCHIVE_BYTES = 22886677784
 HOST_ALIAS = "duplexcua-guest"
@@ -193,18 +193,33 @@ def build_service(target):
     return digest.decode().strip()
 
 
-def install_service(root, artifact, digest):
+def install_service(root, artifact, digest, *, previous=None):
     """Write only to the verified data volume of a private offline copy."""
     opt = root / "opt"
     if opt.is_symlink() or not opt.is_dir() or opt.stat().st_dev != root.stat().st_dev:
         raise ValueError("unexpected guest application directory")
     target = opt / "duplexcua"
-    target.mkdir(mode=0o755)
     path = target / "service.pyz"
-    with path.open("xb") as output:
-        output.write(artifact.read_bytes())
-    target.chmod(0o755)
-    path.chmod(0o444)
+    content = artifact.read_bytes()
+    if hashlib.sha256(content).hexdigest() != digest:
+        raise ValueError("service artifact verification failed")
+    if previous is None:
+        target.mkdir(mode=0o755)
+        with path.open("xb") as output:
+            output.write(content)
+        target.chmod(0o755)
+        path.chmod(0o444)
+    else:
+        # Only a private, stopped clone can be upgraded. Require the exact prior
+        # service recorded by env up, never an arbitrary existing directory.
+        old = guest_file(root, "opt/duplexcua/service.pyz")
+        if (set(target.iterdir()) != {old} or old.stat().st_mode & 0o222
+                or hashlib.sha256(old.read_bytes()).hexdigest() != previous):
+            raise ValueError("unrecognized service on the cloned seed")
+        with tempfile.NamedTemporaryFile(dir=target, delete=False) as output:
+            output.write(content)
+            os.fchmod(output.fileno(), 0o444)
+        os.replace(output.name, path)
     if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
         raise ValueError("service installation verification failed")
 
@@ -247,6 +262,16 @@ def _extract(archive, seed):
             "-exclude-field", "attr,xat,acl", stdin=stream)
     for name in FILES:
         guest_file(seed, name).chmod(0o600)
+
+
+def _remove_resize_guard(staging, name):
+    # Lume 0.9.0 leaves a zero-byte lock beside a cloned disk after "set".
+    filename = f".{name}.resize.guard"
+    marker = staging / filename
+    if marker.exists() or marker.is_symlink():
+        if guest_file(staging, filename).stat().st_size:
+            raise ValueError("unexpected Lume resize guard")
+        marker.unlink()
 
 
 def prepare(env_root=None, *, existing=None):
@@ -304,12 +329,13 @@ def prepare(env_root=None, *, existing=None):
         with mounted_data(seed / "disk.img", staging / "volume") as root:
             if not source:
                 provision(root, private)
-            install_service(root, artifact, digest)
+            install_service(root, artifact, digest, previous=source.get("service_digest") if source else None)
         if not source:
             run("lume", "set", name, "--storage", staging, "--machine-identifier", "random", "--mac-address", "random")
             cfg = check_seed(seed)
             if any(cfg[k] == original[k] for k in ("machineIdentifier", "macAddress")):
                 raise ValueError("Lume did not generate new identities")
+        _remove_resize_guard(staging, name)
         final = storage / name
         final.mkdir(mode=0o700)
         for filename in FILES:
@@ -322,7 +348,7 @@ def prepare(env_root=None, *, existing=None):
         return result
 
 
-def deployed(env_root=None):
+def verified_deployment(env_root=None):
     """Verify the selected seed is stopped and built for the current service code."""
     from .provider import LumeProvider
 
@@ -344,4 +370,9 @@ def deployed(env_root=None):
     if info["status"] != "stopped" or info.get("savedState"):
         raise ValueError("expected a cold stopped seed")
     check_seed(provider.storage / provider.seed)
-    return provider, digest
+    return provider, config
+
+
+def deployed(env_root=None):
+    provider, config = verified_deployment(env_root)
+    return provider, config["service_digest"]

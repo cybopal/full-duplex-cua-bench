@@ -1,6 +1,6 @@
 # The macOS environment
 
-Version 1.0.0 lets you list items, score recorded trials, prepare a Lume seed and [check the environment](#checking-the-environment). **New scored macOS runs are unavailable.**
+Run supported English items on a dedicated Mac. Each trial starts from a fresh Lume clone. The benchmark collects the application state before discarding the clone, so you can score the run again later.
 
 ## What the suite is
 
@@ -8,12 +8,12 @@ Version 1.0.0 lets you list items, score recorded trials, prepare a Lume seed an
 
 In the paper's macOS experiments, the agent read the accessibility tree of a virtual machine and acted on elements by index.
 
-## What is released
+## Dataset and scoring
 
 | Part | State |
 | --- | --- |
 | Items, tasks, check parameters, both voice tracks | In the dataset: `tasks/macos/`, `audio/macos/`, `manifests/macos/` |
-| Setup plans | `env/macos/` in the dataset contains plans for 57 of the 91 base tasks and 62 files used by those plans |
+| Setup plans | `env/macos/` contains the plans and files needed to prepare the initial state. Coverage depends on the dataset revision |
 | Scoring | `uv run duplexcua score RUN_DIR` accepts an existing macOS run directory with traces and collected state |
 | [Trace format](../trace.md) and [final state](../running.md#final_statejson) | Defined, including the parts only macOS uses |
 | Results of the paper | In the dataset: `results/` |
@@ -51,21 +51,35 @@ is the path to the guest host-key pin and `host_alias` is the alias in that file
 the service on a new clone. It uses the existing key and leaves the input seed stopped and unmodified.
 The service requires no listening port or SSH forwarding.
 
+To upgrade a seed created by `env up macos`, pass its previous `deployment.json` as the seed config. The installer verifies the recorded service digest before updating a private clone. Keep the original deployment record and its SSH files. If the previous service cannot be verified, prepare a fresh seed from the archive.
+
 ## Checking the environment
 
 ```bash
 uv run duplexcua doctor --suite macos
 ```
 
-**In 1.0.0, this command reports `FAIL` for `runtime` and exits with code 1 even when setup succeeds.**
-This reflects the restriction on new scored macOS runs. Check the individual results before deciding whether to repeat setup.
-
-- **Seed and dataset ready.** Look for `ok` on `python`, `host`, `deployment`, `guest` and `dataset`. The only `FAIL` should be `runtime`. Investigate any other failure or missing check.
-- **Expected warnings.** The macOS dataset has no `quickstart` subset. Without `--model` and `--judge`, the command also warns that it skipped those endpoint checks.
+Check that the host, deployment, guest and dataset are ready. The `runtime` line shows how many items have supported setups. A coverage warning means that you can run a subset. A failure needs attention before you start. The macOS dataset has no `quickstart` subset. If you omit `--model` or `--judge`, the corresponding endpoint checks are skipped.
 
 The deployment check verifies the seed and the installed service digest. The guest check boots a disposable clone,
 reads an accessibility snapshot and deliberately opens Terminal inside the clone to verify launch detection
 and termination. It then disposes of the clone.
+
+## Running a scored trial
+
+The macOS runtime accepts `openai_realtime`, `qwen_realtime`, `grok`, `qwen_live`, `delegating_realtime` and `seeduplex`. Other protocols lack the audio delivery information required by this runtime. Use one trial at a time on the Mac.
+
+List the supported items before choosing one. Configure a [model profile](../models.md) and set its API key. The example uses a Qwen Realtime profile saved as `model.yaml` and one English Stickies item with recorded speech. Running the trial connects to your model and can incur charges.
+
+```bash
+uv run duplexcua tasks list --suite macos --tasks supported
+uv run duplexcua run --suite macos --model model.yaml --tasks CTL-ST-01 --out runs/mac-check
+uv run duplexcua report runs/mac-check
+```
+
+Use `--voice synthetic` for the synthetic track. To run every supported item, use `--tasks supported` with a new output directory. The CLI checks the selection before starting any trials. If an explicit list or `--tasks all` includes an unsupported item, the command identifies the problem and stops. Report the selected IDs, dataset revision, voice track and item count with your results. Subset scores cannot be compared directly with whole-suite scores.
+
+If a spoken answer needs a judge, [configure a judge](../models.md) and run `uv run duplexcua score runs/mac-check --judge judge.yaml`. To continue an interrupted batch, repeat the original run command with `--resume` and the same output directory.
 
 ## Disposable clones
 

@@ -418,10 +418,10 @@ def _page(read: PageRead) -> list | None:
     return list(read.page) if read.page else None
 
 
-def validate_operations(events: Sequence[Mapping], *_names: frozenset[str]) -> None:
+def validate_operations(events: Sequence[Mapping], reader_events: frozenset[str] = frozenset()) -> None:
     for event in events:
         rule = event["trigger"]
-        if rule.get("require_prerequisite"):
+        if rule.get("require_prerequisite") and event["event_id"] not in reader_events:
             raise ValueError("the live prerequisite reader is unavailable for this item")
         if rule["kind"] not in ("steps", "after_operation", "elapsed"):
             raise ValueError("unknown operation trigger")

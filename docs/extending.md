@@ -118,7 +118,7 @@ Use the Web suite as the reference for end-to-end execution. For an example of s
 4. **The suite runtime.** What the batch driver needs: the environment of an item and which items may not run together. The model is `WebRuntime` in `duplexcua/envs/web/suite.py`.
 5. **Trigger, reminder and termination rules**, when the Web rules do not fit. See above.
 6. **A suite scorer** in `duplexcua/scoring/suites/`, and item data in the [dataset layout](data.md#layout).
-7. **The command line**, which accepts `web` and `macos` as suites. It prepares and checks both and only runs `web`.
+7. **The command line** selects the suite, checks that the requested items can run and starts the appropriate runtime.
 
 A runtime of your own is possible, too. Scoring needs a run directory with `plan.json`, valid [traces](trace.md) and final states, and item data. It does not care what wrote them.
 

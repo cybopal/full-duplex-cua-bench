@@ -7,6 +7,8 @@ from pathlib import Path
 from .ax_client import ProbeClient, center_of, read_failure, read_delays, transient_read
 
 BUNDLES = {
+    "music": "com.apple.Music",
+    "notes": "md.obsidian",
     "textedit": "com.apple.TextEdit",
     "stickies": "com.apple.Stickies",
     "clock": "com.apple.clock",

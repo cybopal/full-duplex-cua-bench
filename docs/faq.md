@@ -48,9 +48,9 @@ Allow about 1.6 to 2.3 minutes per Web item, or roughly 11 to 16 hours for a ful
 
 Not the trials. The Web applications are Linux amd64 containers. Listing items, checking a model profile and scoring also work on a Mac.
 
-## Why can I not run the macOS suite?
+## Which macOS items can I run?
 
-Version 1.0.0 supports preparing a macOS seed, checking the environment, listing items and scoring recorded trials. New scored runs require application state that the guest service cannot collect for every app. For this reason, `duplexcua run` rejects the macOS suite and `uv run duplexcua doctor --suite macos` reports a `runtime` failure even when the guest check passes. See the [macOS guide](environments/macos.md).
+Run `uv run duplexcua tasks list --suite macos --tasks supported`. The list depends on the setup plans in your dataset and the capabilities of the guest service. An explicit selection that includes an unsupported item stops before any trials start. If your installation still rejects all macOS runs, check whether you are using the original 1.0.0 release. See the [macOS guide](environments/macos.md).
 
 ## Why is the data not in the repository?
 

@@ -2,10 +2,9 @@
 
 ## Future directions
 
-- Run and score the 274 English macOS items end to end.
 - Connect agents that use their own computer tools through a network version of the [agent session interface](extending.md#add-a-protocol).
 - Evaluate finished products through their own interfaces using the recording protocol from Section 5 of the paper.
-- Check saved Web application state offline. In 1.0.0, final-state checks run once against the live application.
+- Check saved Web application state offline. Web final-state checks run once against the live application.
 
 ## Known gaps
 

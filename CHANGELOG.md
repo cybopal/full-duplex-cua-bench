@@ -2,6 +2,10 @@
 
 Versions of the code. The dataset and the environment package have revisions of their own. Every run records all three.
 
+## 1.1.0
+
+- Run and score supported English macOS items in disposable Lume clones. Use `--tasks supported` to list or select them.
+
 ## 1.0.0
 
 First public release.

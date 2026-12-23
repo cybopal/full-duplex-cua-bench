@@ -20,7 +20,7 @@
 
 DuplexCUA-Bench 评测语音智能体在操作电脑时能否听懂并回应用户的插话。用户可能临时改口、要求停止操作，也可能只是在跟别人聊天。评测会把语音和界面操作放在同一条时间线上，记录智能体何时作出响应，并检查应用的最终状态是否符合用户的意图。
 
-Web 端覆盖 15 款应用，同一组 421 道题分别提供英语和普通话版本。论文和数据集还收录了 14 款 macOS 应用的 274 道英语题。1.0.0 版可以[准备 macOS 种子镜像并检查环境](docs/environments/macos.md)，暂不支持发起新的 macOS 判分运行。
+Web 端覆盖 15 款应用，同一组 421 道题分别提供英语和普通话版本。macOS 数据集包含 14 款应用的 274 道英语题。可以在专用 Mac 上[运行支持的题目并判分](docs/environments/macos.md#running-a-scored-trial)。
 
 <p align="center">
   <a href="docs/overview.pdf"><img src="docs/overview.svg" width="100%" alt="同一歌单任务的六组交互、五款 Web 应用的界面示例、英语 Web 评测结果对比，以及智能体撤销复制操作的时间线。"></a>
@@ -162,12 +162,12 @@ uv run duplexcua score --judge judge.yaml
 
 ## 发布范围
 
-| 功能 | 1.0.0 版支持情况 |
+| 功能 | 1.1.0 版支持情况 |
 | --- | --- |
 | Web 套件 | 英语和普通话均支持真人录音和合成语音，可运行和评分 |
-| macOS 套件 | 可列出题目、对已有运行记录评分、准备 Lume 种子镜像并[检查环境](docs/environments/macos.md#checking-the-environment)。**暂不支持发起新的判分运行。** 即使种子镜像已就绪，macOS 检查中的 `runtime` 也会显示 `FAIL`，命令退出码为 1。 |
+| macOS 套件 | 使用 `uv run duplexcua tasks list --suite macos --tasks supported` 查看当前数据集和运行环境支持的题目。报告成绩时请注明选题范围。详见 [macOS 指南](docs/environments/macos.md)。 |
 | 智能体的观察方式 | 提供辅助功能树文本，暂不支持截图模式 |
-| 通过网络评测通用智能体，或通过成品自身的界面评测 | 1.0.0 版不支持 |
+| 通过网络评测通用智能体，或通过成品自身的界面评测 | 1.1.0 版不支持 |
 
 论文第 5 节单独研究了一款成品，结果见数据集中的 `results/skydive.csv`。这项研究采用了不同的评测协议，成绩无法与 Web 参考成绩直接比较。详见[路线图](docs/roadmap.md)。
 

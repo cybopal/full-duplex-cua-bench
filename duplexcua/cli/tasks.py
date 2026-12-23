@@ -4,8 +4,22 @@ from __future__ import annotations
 import json
 from typing import Any, Mapping
 
-from duplexcua.runner.plan import select_items, subsets
+from duplexcua.runner.plan import PlanError, select_items as select, subsets
 from duplexcua.tasks import Dataset
+
+
+def select_items(dataset, suite, language, spec, *, plans=None):
+    if suite != "macos" or spec.strip() != "supported":
+        return select(dataset, suite, language, spec)
+    from duplexcua.envs.macos.plans import load_plans
+    from duplexcua.envs.macos.suite import setup_problem
+
+    plans = load_plans(dataset.root) if plans is None else plans
+    base_tasks = dataset.base_tasks(suite)
+    ids = [i for i, c in dataset.cards(suite, language).items() if not setup_problem(c, plans, base_tasks)]
+    if not ids:
+        raise PlanError("no macOS items have a supported setup in this dataset")
+    return ids
 
 
 def rows(dataset: Dataset, suite: str, language: str, spec: str = "all") -> list[dict[str, str]]:

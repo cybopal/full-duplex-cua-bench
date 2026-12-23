@@ -24,7 +24,8 @@ environment packages (default ~/.cache/duplexcua/env). API keys are read from th
 model profile names; they are never written to a file.
 """
 TASKS_HELP = ("which items: 'all', a subset name defined by the dataset (for example quickstart), item ids "
-              "separated by commas, a file with one id per line, or filters type:NAME / app:NAME")
+              "separated by commas, a file with one id per line, or filters type:NAME / app:NAME. "
+              "On macOS, 'supported' selects items with setup plans this runtime can use.")
 
 JUDGE_HELP = ("judge for the questions rules cannot decide: a judge profile, 'cache' (replay the stored answers of the judge "
               "this run was last scored with) or 'off' (default; the report is then marked incomplete if a question "

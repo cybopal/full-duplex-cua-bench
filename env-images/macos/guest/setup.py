@@ -27,7 +27,7 @@ def child(path, roots, *, root_ok=False):
     return item
 
 
-WORKERS = {"common.ax_worker", "notes.entry", "notes.read_ax", "notes.pin_ui", "notes.folder_ui",
+WORKERS = {"guest.inspection.music_ax", "common.ax_worker", "notes.entry", "notes.read_ax", "notes.pin_ui", "notes.folder_ui",
            "textedit.entry", "textedit.ax_read", "textedit.setup_guest", "reminders.entry", "reminders.native"}
 APPLICATIONS = {"apple_notes": "notes", "textedit": "textedit", "reminders": "reminders"}
 
@@ -60,7 +60,13 @@ def configure(app, step):
 def prepare(task):
     config = task["collect"]
     home = Path.home()
-    if task["app"] in APPLICATIONS or task["app"] in ("clock", "contacts", "stickies"):
+    extended = None
+    if task["app"] in ("music", "writer", "calc", "impress") or (
+        task["app"] in ("finder", "code", "notes") and (config.get("batch3") or config.get("batch6"))
+    ):
+        from . import extended
+        workspace, roots = extended.roots(task["app"], config)
+    elif task["app"] in APPLICATIONS or task["app"] in ("clock", "contacts", "stickies"):
         workspace = None
         roots = [home / "QA"]
     elif task["app"] == "preview":
@@ -82,6 +88,9 @@ def prepare(task):
         raise ValueError("unsupported application setup")
     for step in task["setup"]:
         kind = step["type"]
+        if extended is not None and kind in extended.ACTIONS:
+            extended.action(task["app"], config, step)
+            continue
         if kind in ("preview", "obsidian", "editor", "clear_clipboard", "clear_editor_storage"):
             from guest.launch import launch
             launch(task["app"], workspace, step)

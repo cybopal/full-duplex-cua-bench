@@ -17,6 +17,7 @@ def build(target: Path, host: Path | None = None) -> str:
     # The guest budgets the exact text the host will render. Build both from the same source.
     for module in ("ax.py", "catalog.py"):
         files["guest/" + module] = host / module
+    files["guest/text_tiers.py"] = host.parents[1] / "matching/text_tiers.py"
     with zipfile.ZipFile(target, "w") as archive:
         for name, source in sorted(files.items()):
             info = zipfile.ZipInfo(name)

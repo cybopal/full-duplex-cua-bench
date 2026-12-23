@@ -26,14 +26,13 @@ STATUS_TIMEOUT_S = 3
 PACKAGE_DIR = "package"  # below the suite's environment directory: where a downloaded package is kept
 
 
-def require_runnable(suite: str) -> None:
-    """Raise unless this release can deploy and run ``suite``."""
+def require_web(suite: str) -> None:
+    """Reject Web-only deployment operations for other platforms."""
     if suite not in SUITES:
         raise UserError(f"unknown suite {suite!r}; suites: {', '.join(SUITES)}")
     if suite == "macos":
-        from duplexcua.envs.macos.suite import MacosRuntime
-
-        MacosRuntime()  # raises: not part of this release
+        raise UserError("this command applies to Web deployments only",
+                        "Each macOS trial uses a disposable clone. Check the seed with duplexcua doctor --suite macos.")
 
 
 def require_linux(action: str) -> None:
@@ -99,7 +98,7 @@ def pull(suite: str, *, source: str | None = None, compose_dir: str | None = Non
         except (ValueError, OSError) as exc:
             raise UserError(str(exc)) from None
 
-    require_runnable(suite)
+    require_web(suite)
     from duplexcua.envs.web import suite as web
     from duplexcua.envs.web.package import open_package, verify_package
 
@@ -150,7 +149,7 @@ def up(suite: str, *, apps: str | None = None, base_port: int | None = None, sub
             raise UserError(f"could not prepare the macOS seed ({exc})") from None
     if seed_config:
         raise UserError("--seed-config applies to the macOS suite")
-    require_runnable(suite)
+    require_web(suite)
     from duplexcua.envs.web import suite as web
     from duplexcua.envs.web.deployment import BASE_PORT, run_command
     from duplexcua.envs.web.package import PackageError
@@ -187,7 +186,7 @@ def describe(deployment: Any) -> dict[str, Any]:
 
 def down(suite: str, *, env_root: str | None = None, force: bool = False, run: Any = None) -> list[str]:
     """Take the recorded deployment down. Returns the applications taken down."""
-    require_runnable(suite)
+    require_web(suite)
     from duplexcua.envs.web import suite as web
     from duplexcua.envs.web.deployment import run_command
 
@@ -210,7 +209,7 @@ def control_status(url: str, token: str) -> dict[str, Any] | None:
 def status(suite: str, *, env_root: str | None = None,
            probe: Callable[[str, str], Mapping[str, Any] | None] = control_status) -> dict[str, Any]:
     """What is on this host: the package and the deployment, with the state of every environment service."""
-    require_runnable(suite)
+    require_web(suite)
     from duplexcua.envs.web import suite as web
     from duplexcua.envs.web.package import PackageError
 
@@ -237,7 +236,7 @@ def reset(suite: str, *, apps: str | None = None, env_root: str | None = None, r
           log: Callable[[str], None] = print) -> dict[str, float]:
     """Restore the seeded state of deployed applications, one after another: the same lock and reset a trial
     performs. Returns the seconds each took."""
-    require_runnable(suite)
+    require_web(suite)
     from duplexcua.envs.web import suite as web
 
     deployment = web.load_deployment(env_root)

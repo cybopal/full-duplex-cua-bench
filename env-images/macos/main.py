@@ -102,10 +102,15 @@ class Service:
             return result
         if method == "setup" and not self.sealed and self.prepared is None:
             tasks = params["tasks"]
-            if len(tasks) != 1:
+            if len(tasks) not in (1, 2):
                 raise ValueError("unsupported setup composition")
             prepare.guest_prepare()
-            setup.prepare(tasks[0])
+            if len(tasks) == 1:
+                setup.prepare(tasks[0])
+            else:
+                from guest.paired import phases
+                for phase in phases(*tasks):
+                    setup.prepare(phase)
             self.prepared = tasks
             return {"ok": True}
         if method == "audit.start" and self.prepared and not self.sealed and self.audit is None:
@@ -127,6 +132,12 @@ class Service:
             return collect.state(task["app"], task["collect"])
         if method == "collect.extra" and self.prepared and self.audit_closed:
             return collect.state(self.prepared[0]["app"], params["config"])
+        if method == "sample" and self.prepared and self.audit and not self.sealed:
+            from guest.passive import sample
+            try:
+                return {"ok": True, "complete": True, "state": sample(self.prepared[0])}
+            except (ValueError, OSError, TypeError, RuntimeError):
+                return {"ok": False, "complete": False}
         if method == "events":
             with self.lock:
                 return {"events": self.events[params.get("offset", 0):]}

@@ -12,7 +12,7 @@ This page goes from an empty Linux host to a scored run. The short version is in
 
 A browser is not needed on the host. The benchmark runs its own in a container.
 
-You can read the dataset, check a model profile and score an existing run on other systems, including a Mac. You need Linux amd64 to deploy the Web applications and run Web trials. See the [macOS guide](environments/macos.md) for Lume seed preparation on a Mac.
+Web trials require Linux on amd64. For trials on a dedicated Mac, follow the [macOS guide](environments/macos.md) after installing the benchmark below.
 
 ## 2. Install
 
