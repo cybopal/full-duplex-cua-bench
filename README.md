@@ -158,7 +158,9 @@ Before you put your own numbers next to these: the paper's judge was GPT-6.1-Ter
 | Network | Access to Hugging Face, to your model, and once to GitHub if you use the Travel application |
 | GPU | None for the benchmark. Your own model servers may need one |
 
-Use a host you do not share with people you do not trust: the applications contain accounts with known passwords.
+**Security note**
+
+The benchmark apps use known passwords. Run them on a dedicated host or one shared only with trusted users.
 
 ## Scope of this release
 
