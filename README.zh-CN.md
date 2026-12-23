@@ -144,7 +144,9 @@ uv run duplexcua score --judge judge.yaml
 
 各系统计算交互选择性和自主性时使用的分母不同，因此这两列同时列出分子和分母。
 
-论文使用 GPT-6.1-Terra 作为裁判模型。更换裁判后，成绩无法直接比较。比较时还需使用相同的语言和录音类型。本版 Web 环境与论文实验环境在部分细节上有差异，详见[与论文成绩对比](docs/faq.md#can-i-compare-my-numbers-with-the-paper)。中文、macOS 和合成语音的结果见数据集的 `results/` 目录。
+与论文成绩对比时，请使用与论文相同的裁判模型（GPT-6.1-Terra）、语言和录音类型。Web 环境的已知差异见[常见问题](docs/faq.md#can-i-compare-my-numbers-with-the-paper)。
+
+[论文的更多评测结果](https://huggingface.co/datasets/cybopal/full-duplex-cua-bench/tree/main/results)涵盖普通话、macOS 和合成语音。
 
 ## 环境要求
 

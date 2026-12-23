@@ -144,7 +144,9 @@ English Web suite, human speech, 421 items per system. These numbers come from t
 
 Selectivity and autonomy are given as counts because their denominators differ between systems.
 
-Before you put your own numbers next to these: the paper's judge was GPT-6.1-Terra, and results with another judge are not directly comparable. Language and voice track must match. Some details of the Web environment differ from the paper's installation. [Comparing with the paper](docs/faq.md#can-i-compare-my-numbers-with-the-paper) lists what is known. The results for Chinese, macOS and synthetic speech are in `results/` of the dataset.
+For comparisons with the paper, use the same judge (GPT-6.1-Terra), language, and voice track. See the [FAQ](docs/faq.md#can-i-compare-my-numbers-with-the-paper) for known differences in the Web environment.
+
+[More results from the paper](https://huggingface.co/datasets/cybopal/full-duplex-cua-bench/tree/main/results) include Mandarin Chinese, macOS, and synthetic speech.
 
 ## Requirements
 
