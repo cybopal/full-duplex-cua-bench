@@ -4,7 +4,7 @@ from __future__ import annotations
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Mapping, Protocol, TypeVar, runtime_checkable
+from typing import Any, Awaitable, Callable, Mapping, Protocol, TypeVar, runtime_checkable
 
 from .agent import AgentSession, Observation, SessionConfig, SessionInfo, SessionRecord, ToolDelivery, ToolResult, Usage
 from .environment import TrialClock
@@ -56,6 +56,8 @@ class At:
     end_t: float | None = None
     role: str = "opening"
     pause_after_s: float = 0.0
+    # Queued speech only. The host owns this one-shot decision even for an isolated engine.
+    before_start: Callable[[], Awaitable[bool]] | None = None
 
 
 @dataclass(frozen=True)

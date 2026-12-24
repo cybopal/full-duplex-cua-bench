@@ -1,8 +1,17 @@
 # Changelog
 
-Versions of the code. The dataset and the environment package have revisions of their own. Every run records all three.
+The dataset and environment packages have their own revisions. See [reproducibility](docs/roadmap.md#reproducibility) for the information recorded with a run.
+
+## 1.1.1
+
+- Restore the Music observation limit and check the Finder switch deadline at playback.
+- Focus the initial LibreOffice document, dismiss blocking panels before collection and compare full document exports on Writer and Calc undo items. An out-of-scope save in the native snapshot collector counts as a failed task.
+- Check for 80 GiB free before importing the macOS archive. [Upgrade an existing seed](docs/environments/macos.md) before using the new guest service.
+- Pin the official dataset and Web package, preserve revisions in repair commands and record code and environment provenance. Mark subset reports and lock Python dependencies.
 
 ## 1.1.0
+
+- After the initial release, commit `4a1b3e1` fixed collection when a requested LibreOffice PDF had not been created.
 
 - Run and score supported English macOS items in disposable Lume clones. Use `--tasks supported` to list or select them.
 

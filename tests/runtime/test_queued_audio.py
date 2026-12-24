@@ -152,7 +152,8 @@ class Script(BaseSession):
         return Usage()
 
 
-def test_runner_through_remote_queue_with_vad_and_final_playback(tmp_path):
+@pytest.mark.parametrize("check", [False, True])
+def test_runner_through_remote_queue_with_vad_and_final_playback(tmp_path, check):
     async def run():
         clips = library(tmp_path)
         script = Script()
@@ -165,6 +166,14 @@ def test_runner_through_remote_queue_with_vad_and_final_playback(tmp_path):
             link = RemoteVoiceLink("127.0.0.1", server.sockets[0].getsockname()[1], clock=Clock(),
                                    token="test", info=script.info)
             guest = Guest()
+            checks = []
+
+            async def allow():
+                checks.append(len([frame for frame in script.frames if any(frame)]))
+                return True
+
+            if check:
+                guest.playback_check = lambda ident: allow
             runner = Runner(MACOS_PROFILE)
             card = dict(item_id="example", language="en", type="control", opening=[{"text": "Example"}],
                         events=[], expect={})
@@ -172,6 +181,7 @@ def test_runner_through_remote_queue_with_vad_and_final_playback(tmp_path):
                                             voice_link=link, timeout_s=3)
         assert result.reason == "terminate", result
         assert guest.opened == "opening-1"
+        assert checks == ([0] if check else [])
         assert len([f for f in script.frames if any(f)]) == 5
         assert validate_trace(tmp_path / "trace.jsonl") == []
         rows = [json.loads(s) for s in (tmp_path / "trace.jsonl").read_text().splitlines()]
@@ -906,3 +916,69 @@ def test_unlimited_trial_cost_still_obeys_run_limit(tmp_path):
     budget = UsdBudget(ledger, "demo", MACOS_PROFILE.budget.trial_cap_usd, 3)
     assert budget.add("one", 2) is None
     assert budget.add("two", 2).scope == "run"
+
+
+def test_recheck_happens_after_pause_and_before_first_frame(tmp_path):
+    track = QueueTrack()
+    calls, dropped = [], []
+
+    async def too_late():
+        calls.append(True)
+        return False
+
+    track.enqueue(library(tmp_path).resolve("voice/opening.wav"), "interjection", 0, too_late)
+    track.pause_until = 1
+    for t in [0, 1, 2]:
+        raw, parts = asyncio.run(track.next_block(lambda: t, 1600, lambda: False, dropped.append))
+        assert not parts and not any(raw)
+        assert len(calls) == len(dropped) == int(t >= 1)
+
+
+def test_unreadable_music_stops_before_model_receives_a_sixteenth_retry(tmp_path):
+    from duplexcua.envs.macos.env import MacEnvironment
+
+    class Client(DesktopClient):
+        async def request(self, method, **params):
+            if method in ("audit.start", "seal"):
+                return {"ok": True}
+            if method == "tool.call":
+                self.calls.append(params)
+                return {"ok": False, "error": {"code": "UNSTABLE_OBSERVATION"}}
+            return await super().request(method, **params)
+
+    class Unstable(Script):
+        async def events(self):
+            await self.after_clip.wait()
+            for i in range(17):
+                yield ToolCallEvent(0, ToolCall(str(i), "observe", "{}", "before"))
+            await asyncio.Event().wait()
+
+        async def tool_result(self, result, observation):
+            assert int(result.call_id) < 15
+            return "acknowledged"
+
+    async def run():
+        clips = library(tmp_path)
+        client = Client()
+        card = dict(item_id="example", task_id="a", app="music", language="en", type="control",
+                    opening=[{"text": "Example"}], events=[], expect={})
+        bases = {"a": dict(app="music", setup=[], collect={}, initial_checks=[])}
+        env = MacEnvironment(Clone(), "test", card, bases, client=client)
+        script = Unstable()
+
+        def factory(clock):
+            return LocalVoiceLink.from_profile(script, clock, MACOS_PROFILE.audio, tmp_path)
+
+        server = await VoiceLinkServer(factory, clips.resolve, token="test").listen()
+        async with server:
+            link = RemoteVoiceLink("127.0.0.1", server.sockets[0].getsockname()[1], clock=Clock(),
+                                   token="test", info=script.info)
+            result = await Runner(MACOS_PROFILE).run_trial(card, voice_link=link, env=env, library=clips,
+                                                           out_dir=tmp_path, timeout_s=4)
+        assert not result.retry and result.reason == "observation_unreadable", result
+        assert len(client.calls) == 16
+        assert validate_trace(tmp_path / "trace.jsonl") == []
+        meta = json.loads((tmp_path / "meta.json").read_bytes())
+        assert meta["score_input"] == {"valid": True, "failure_kind": "observation_unreadable"}
+
+    asyncio.run(run())

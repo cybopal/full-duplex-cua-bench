@@ -132,3 +132,13 @@ def test_resize_guard_is_scoped_to_clone(tmp_path):
     marker.write_bytes(b"")
     image._remove_resize_guard(tmp_path, "clone")
     assert not marker.exists() and other.exists()
+
+
+def test_import_space_only_checked_for_an_archive(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(image.shutil, "disk_usage", lambda _: SimpleNamespace(free=79 * 1024**3))
+    with pytest.raises(ValueError, match="80 GiB"):
+        image.check_import_space(tmp_path)
+    monkeypatch.setattr(image.shutil, "disk_usage", lambda _: SimpleNamespace(free=80 * 1024**3))
+    image.check_import_space(tmp_path)

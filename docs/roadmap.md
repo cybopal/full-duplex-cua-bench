@@ -14,7 +14,9 @@
 
 ## Reproducibility
 
-By default, `uv run duplexcua fetch` and `uv run duplexcua env pull web` download the current `main` revision of their respective repositories. Use `--revision` with a commit ID to repeat a download. The [macOS archive](environments/macos.md#preparing-a-seed) defaults to a specific revision pinned in the CLI.
+The CLI pins the official dataset (`fd28e42`), Web package (`7d26986`) and [macOS archive](environments/macos.md#preparing-a-seed) (`7942d34`) to specific commits. Use `--revision main` for the latest revision or supply a full commit ID. The macOS archive must also match the expected checksum.
+
+Use `uv sync --locked` to reproduce the dependencies. A run plan includes the package version and, when running from a Git checkout, its commit and whether the code has local changes. It records the Web package commit for Hub downloads and the SHA-256 of each Compose file. Keep any local changes separately. For local imports, record the original source revision yourself.
 
 ## Protocol coverage
 

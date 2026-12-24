@@ -413,8 +413,10 @@ class _Trial:
 
     async def executor(self) -> None:
         """Runs the model's tool calls one at a time."""
-        while True:
+        while not self.end.done():
             issued = await self.calls.get()
+            if self.end.done():
+                return
             if issued.call.call_id in self._withdrawn:
                 self.link.call_skipped()  # withdrawn before it ran
                 continue
@@ -494,6 +496,8 @@ class _Trial:
         self.rem.on_task_call()
         self._current = issued
         execution = await self.env.execute(call, self)
+        if self.evidence is not None and self.evidence.end_reason:
+            return End(self.evidence.end_reason)
         self._delivery_note = self.records.note(execution)
         if execution.rejected is not None:
             r = execution.rejected

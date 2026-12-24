@@ -260,6 +260,7 @@ def run(*, suite: str, model: str, tasks: str, language: str = "en", voice: str 
                       model=profile.public(), model_digest=profile.digest(), adapter=adapter, system=profile.name,
                       profile=platform_profile, dataset=dataset_identity(root), environment=identity,
                       voice_binding=voices.record, item_cost_cap_usd=item_cap)
+    plan["suite_size"] = len(cards)
     if plan["dataset"]["verified"] is not True:
         log("warning: the dataset directory was not fetched and verified with `duplexcua fetch`; its revision "
             "is not recorded with this run")
@@ -285,7 +286,7 @@ def run(*, suite: str, model: str, tasks: str, language: str = "en", voice: str 
             log(f"An item that costs more than {item_cap:g} USD ends there and is scored as it is")
         if judge_config.mode == "off":
             log(f"{NO_JUDGE}: duplexcua score {out_dir} --judge JUDGE.yaml")
-        meta = {"dataset": plan["dataset"], "model_config_sha256": plan["model_config_sha256"],
+        meta = {"code": plan["code"], "dataset": plan["dataset"], "model_config_sha256": plan["model_config_sha256"],
                 "platform_profile_sha256": plan["platform_profile_sha256"], "env_package": plan["environment"]}
         try:
             if environment is not None:

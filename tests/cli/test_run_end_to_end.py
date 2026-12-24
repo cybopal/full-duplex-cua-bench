@@ -56,7 +56,9 @@ def test_run_scores_and_reports(world, capsys):
     assert meta["model_config_sha256"] == plan["model_config_sha256"] and meta["env_package"] == plan["environment"]
     assert meta["dataset"] == plan["dataset"]
     assert KEY not in (run_dir / "plan.json").read_text() + json.dumps(meta)
+    assert "SUBSET: 2 of 3" in report.render(run_dir)
     scores = json.loads((run_dir / "scores/report.json").read_text())
+    assert scores["selection"] == {"planned": 2, "suite_size": 3, "subset": True}
     assert scores["items"] == 2 and scores["metrics"]["task_success_pct"] == 100.0 and scores["errors"] == {}
     rows = [json.loads(line) for line in (run_dir / "scores/verdicts.jsonl").read_text().splitlines()]
     assert [r["item_id"] for r in rows] == plan["item_ids"] and all(r["task"] is True for r in rows)

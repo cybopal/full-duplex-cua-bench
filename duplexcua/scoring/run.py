@@ -46,10 +46,14 @@ class RunScore:
         """The report. ``metrics`` is None unless the result is complete; ``bounds`` stands in for it."""
         plan = self.plan
         complete = self.status == "complete"
+        total = plan.get("suite_size")
+        planned = len(plan["item_ids"])
         statuses = Counter(q["status"] for q in self.judge_log)
         return {"version": REPORT_VERSION, "suite": plan["suite"], "language": plan["language"],
                 "voice": plan["voice"], "system": plan.get("system"), "adapter": plan.get("adapter"),
                 "status": self.status, "items": len(self.rows),
+                "selection": {"planned": planned, "suite_size": total,
+                              "subset": planned < total if total is not None else None},
                 "judge": {"mode": self.judge.mode, "model": self.judge.model if self.judge.mode != "off" else None,
                           "questions": len(self.judge_log), **dict(sorted(statuses.items()))},
                 "metrics": {name: self.metrics[name] for name in metrics.HEADLINE} if complete else None,

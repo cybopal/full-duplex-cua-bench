@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import shlex
 from fnmatch import fnmatchcase
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -18,6 +19,25 @@ SUMS_FILE = "SHA256SUMS"
 UNLISTED_OK = (SUMS_FILE, ".gitattributes")  # files a published directory holds without listing them
 UNLISTED_DIRS = (".cache", ".git")
 CHUNK = 1024 * 1024
+
+
+def repair_command(command, record, *, directory=None, with_sources=False):
+    """Recover the resolved commit even if the original revision was a moving branch."""
+    args = command.split()
+    if record.get("source") == "directory":
+        return "Repeat the original --from command with the same local source"
+    if command.endswith("web") and record.get("repo"):
+        args += ["--repo", record["repo"]]
+    revision = record.get("commit") or record.get("revision")
+    if revision:
+        args += ["--revision", revision]
+    if record.get("suite") in ("web", "macos"):
+        args += ["--suite", record["suite"]]
+    if directory:
+        args += ["--data" if command.endswith("fetch") else "--env-dir", str(directory)]
+    if with_sources:
+        args.append("--with-sources")
+    return shlex.join(args)
 
 
 class Hub(Protocol):

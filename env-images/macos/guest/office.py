@@ -33,7 +33,7 @@ def running():
     return False
 
 
-def query(app, *, document=None, render=False, measure_range=None, timeout=60):
+def query(app, *, document=None, render=False, measure_range=None, timeout=60, evidence=False):
     """Only the service supplies macro code. Trial inputs remain JSON in a private temporary directory."""
     if app not in EXTENSIONS:
         raise ValueError("unsupported office component")
@@ -43,6 +43,8 @@ def query(app, *, document=None, render=False, measure_range=None, timeout=60):
     ):
         raise ValueError("invalid measurement range")
     script = "uno_snapshot.py" if document else "uno_" + app + ".py"
+    if evidence:
+        script = "uno_evidence.py"
     source = files("guest").joinpath(script).read_text(encoding="utf-8")
     directory = profile() / "user/Scripts/python"
     if directory.resolve() != directory:
@@ -111,9 +113,37 @@ def launch(app, document):
                 pass
             else:
                 if any(unquote(row["url"]) == "file://" + str(document) for row in state["documents"]):
-                    return
+                    if app == "impress":
+                        return
+                    from .office_ui import activate
+
+                    instance = activate()
+                    focused = query(app, document=str(document), evidence=True, timeout=25)
+                    if focused.get("focused") and instance.isActive():
+                        return
         time.sleep(0.5)
     raise TimeoutError("LibreOffice document not ready")
+
+
+def preserve(app, state):
+    """An ambiguous or missing export is an evidence error, never proof of a successful undo."""
+    def key(row):
+        if row.get("url"):
+            return ("url", row["url"])
+        if not row.get("runtime_uid"):
+            raise ValueError("missing identity for untitled buffer")
+        return ("uid", row["runtime_uid"])
+
+    snapshots = query(app, evidence=True)["documents"] if running() else []
+    exports = {key(row): row["full_document"] for row in snapshots}
+    if len(exports) != len(snapshots):
+        raise ValueError("duplicate Office buffer identity")
+    for row in state.get("uno", {}).get("documents", []):
+        row["full_document"] = exports[key(row)]
+    for row in state.get("batch3", {}).get("documents", []):
+        if not row.get("source_only") and key(row) not in exports:
+            raise ValueError("open Office document missing from export")
+    state["preservation_documents"] = snapshots
 
 
 def collect(app, config):

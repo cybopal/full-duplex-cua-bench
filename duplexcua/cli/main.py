@@ -62,8 +62,7 @@ def build_parser() -> argparse.ArgumentParser:
                        description="Download the dataset from the Hugging Face Hub into the dataset directory, "
                                    "check every file against SHA256SUMS and record the revision. The dataset is "
                                    "gated: accept its terms on the Hub and sign in with `hf auth login` first.")
-    p.add_argument("--revision", metavar="REV", help="branch, tag or commit to fetch (default: main). Pin a tag "
-                                                     "or commit for results you want to reproduce")
+    p.add_argument("--revision", metavar="REV", help="dataset revision (default: pinned commit, use main for latest)")
     p.add_argument("--from", dest="source", metavar="DIR", help="take the dataset from a local directory instead "
                                                                 "of the Hub (links in it are followed)")
     p.add_argument("--suite", default="all", choices=("all", "web", "macos"),
@@ -85,7 +84,7 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--compose-dir", metavar="DIR", help="directory with <app>/docker-compose.yml, when it "
                                                         "is not inside the package")
     e.add_argument("--repo", metavar="REPO", help="Hub repository of the package")
-    e.add_argument("--revision", metavar="REV", help="package revision (Web defaults to main, macOS to a pinned revision)")
+    e.add_argument("--revision", metavar="REV", help="package revision (official packages default to pinned commits)")
     e.add_argument("--with-sources", action="store_true", help="also download the source code of the applications, "
                                                               "which running them does not need (about 22 GB "
                                                               "instead of 9 GB)")

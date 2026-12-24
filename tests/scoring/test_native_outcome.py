@@ -334,3 +334,11 @@ def test_a_trial_stored_without_its_state_returns_the_recorded_verdict_in_the_sa
 def test_a_trial_with_neither_state_nor_recorded_verdict_is_an_error():
     with pytest.raises(ValueError):
         trial_outcome(macos_trial(macos_card("control"), ordered(OPENED, end())), TABLES)
+
+
+def test_outside_save_is_a_failed_attempt_even_if_other_checks_would_pass():
+    card = macos_card("control", app="writer")
+    out = outcome(card, WORK, state=dict(STATE, outside_save=True))
+    assert out["valid"] and out["goal_passed"] is False and out["result_verdict"] == "fail"
+    bad = outcome(card, WORK, state=dict(STATE, outside_save=True, collect_ok=False))
+    assert not bad["valid"]

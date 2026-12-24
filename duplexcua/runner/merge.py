@@ -35,7 +35,7 @@ JUDGE_CACHE = "scores/judge/cache"
 FIXED = ("suite", "language", "voice")
 # What makes two runs the same evaluation; a difference is refused unless it is explicitly allowed.
 COMPARED = ("adapter", "model_config_sha256", "platform_profile_sha256", "item_cost_cap_usd", "environment",
-            "voice_binding", "code_version")
+            "voice_binding", "code_version", "code", "suite_size")
 FIELD_NAMES = {"model_config_sha256": "model profile", "platform_profile_sha256": "platform profile",
                "environment": "environment package", "voice_binding": "voice assignment", "adapter": "protocol",
                "item_cost_cap_usd": "cost cap per item", "code_version": "duplexcua version",

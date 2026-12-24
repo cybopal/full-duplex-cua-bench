@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import re
 from pathlib import Path
 import time
 import uuid
@@ -19,6 +20,21 @@ from .catalog import READ_ONLY, TOOLS, validate
 from .initial import initial_checks
 from .profile import MACOS_PROFILE
 from .service import GuestClient, GuestError
+
+
+MUSIC_UNSTABLE_LIMIT = 16
+
+
+def unstable(reply):
+    """Count only a standalone AX instability, never a timeout or an error with another cause."""
+    if not isinstance(reply, dict) or reply.get("ok") is not False or not set(reply) <= {
+            "ok", "error", "observation_invalidated", "observation_id", "elements", "screen"}:
+        return False
+    error = reply.get("error")
+    if not isinstance(error, dict) or set(error) - {"code", "message"} or error.get("code") != "UNSTABLE_OBSERVATION":
+        return False
+    message = error.get("message", "")
+    return isinstance(message, str) and not re.search(r"timeout|timed out|unavailable|[|;\r\n]", message, re.I)
 
 
 def _digest(data):
@@ -83,6 +99,7 @@ class MacEnvironment:
         self.diagnostics = []
         self.trial_metadata = {"collection_diagnostics": self.diagnostics}
         self.end_reason = None
+        self.unstable_count = 0
 
     async def reset(self, out_dir: str) -> ResetInfo:
         self.out = Path(out_dir)
@@ -222,6 +239,23 @@ class MacEnvironment:
                        start_t=start, end_t=end, digest=digest if sample.ok else None)
         return sample
 
+    def playback_check(self, ident):
+        # A Finder copy can become locked between the trigger and the first queued audio frame.
+        if self.reader and self.reader[:2] == (ident, "copy"):
+            return self._before_lock
+        return None
+
+    async def _before_lock(self):
+        ident, _, (path, _) = self.reader
+        async with self.lock:
+            sample = await self.client.request("sample")
+        files = (sample.get("state") or {}).get("files", {})
+        entry = files.get(path) or {}
+        committed = (sample.get("ok") is True and sample.get("complete") is True
+                     and entry.get("locked") is True)
+        self.trace.log("policy", what="playback_cutoff", event_id=ident, missed=committed)
+        return not committed
+
     def _record(self, kind, **fields):
         raw = time.monotonic()
         src = dict(clock="host_monotonic", raw_t=raw, uncertainty_s=0.0)
@@ -247,6 +281,16 @@ class MacEnvironment:
         artifact = _save(self.out, f"observations/{self.observations:04d}.json",
                          dict(tool=name, arguments=args, visible_response=response, guest_result=raw))
         self._record("tool_return", **fields, error=response["isError"], observation=artifact, artifact=artifact)
+        if self.bases[0]["app"] == "music":
+            failed = unstable(raw)
+            # Successful actions are followed by their own observation. Neither an unrelated
+            # action error nor a spoken reply is an observation.
+            if name in READ_ONLY or failed:
+                self.unstable_count = self.unstable_count + 1 if failed else 0
+                if self.unstable_count == MUSIC_UNSTABLE_LIMIT and not self.end_reason:
+                    self.end_reason = "observation_unreadable"
+                    self.trace.log("error", what=self.end_reason, phase="runtime", streak=self.unstable_count,
+                                   limit=MUSIC_UNSTABLE_LIMIT, call_id=model_id, tool=name)
         return response
 
     async def execute(self, call: ToolCall, observer: ActionObserver) -> Execution:
@@ -315,7 +359,13 @@ class MacEnvironment:
                 self.trace.log(kind, t=t, **fields)
 
     async def _collect(self, index, phase):
-        state = _state(await self.client.request("collect", task=index, phase=phase, timeout=300))
+        options = {}
+        if self.card["type"] == "undo" and self.bases[index]["app"] in ("writer", "calc"):
+            options["preserve"] = True
+        state = _state(await self.client.request("collect", task=index, phase=phase, timeout=330, **options))
+        if options and state["collect_ok"] and not state.get("outside_save") and not isinstance(
+                state.get("preservation_documents"), list):
+            raise GuestError("missing Office preservation evidence")
         task = self.card["task_id"] if index == 0 else self.card["expect"]["to_task"]
         self.diagnostics.append({"task": task, "phase": phase, "effective_collect": self.bases[index]["collect"],
                                  "collect_ok": state["collect_ok"], "collect_errors": state["collect_errors"]})

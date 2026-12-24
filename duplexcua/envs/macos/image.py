@@ -249,6 +249,9 @@ def check_host(home):
         volume = volume.parent
     if plistlib.loads(run(DISKUTIL, "info", "-plist", volume)).get("FilesystemType") != "apfs":
         raise ValueError("Lume storage must use APFS")
+
+
+def check_import_space(home):
     if shutil.disk_usage(home).free < 80 * 1024**3:
         raise ValueError("keep at least 80 GiB free for import")
 
@@ -301,6 +304,8 @@ def prepare(env_root=None, *, existing=None):
                     and (storage / prior["seed"]).is_dir()):
                 check_seed(storage / prior["seed"])
                 return prior
+        if source is None:
+            check_import_space(storage)
         name = "duplexcua-seed-" + secrets.token_hex(8)
         private = home / ".duplexcua-lume" / name
         private.mkdir(mode=0o700, parents=True)

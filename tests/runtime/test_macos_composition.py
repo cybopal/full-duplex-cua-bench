@@ -103,6 +103,8 @@ def test_reader_armed_only_for_verified_copy_then_lock():
             entry["locked"] = locked
             sample = await env.sample_state()
             assert sample.ok and sample.complete
+            assert env.playback_check("other") is None
+            assert await env.playback_check("wait")() is (locked is not True)
             expected = ["wait"] if locked is False else []
             assert env.latest_sample()["digest"]["ready_events"] == expected
         fired = []

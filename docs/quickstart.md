@@ -46,12 +46,12 @@ uv run duplexcua fetch
 ```
 
 ```text
-Downloading cybopal/full-duplex-cua-bench (revision main) to /home/you/.cache/duplexcua/data
+Downloading cybopal/full-duplex-cua-bench (revision fd28e42...) to /home/you/.cache/duplexcua/data
 Verifying checksums
-The dataset from revision main (commit ...) is in place: ... files verified.
+The dataset from revision fd28e42... (commit fd28e42...) is in place: ... files verified.
 ```
 
-The CLI checks the files listed in `SHA256SUMS` and records the dataset revision with every run. For results you want to repeat, pin a tag or commit with `--revision`. To keep the data elsewhere, set `DUPLEXCUA_DATA`.
+The CLI checks the files listed in `SHA256SUMS` and records the dataset revision with every run. The default is a pinned commit. Override it with `--revision REV` or select the latest with `--revision main`. To keep the data elsewhere, set `DUPLEXCUA_DATA`.
 
 Look at what you have:
 

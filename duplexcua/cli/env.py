@@ -13,8 +13,9 @@ from typing import Any, Callable, Mapping, Sequence
 
 from .errors import UserError
 from .host import preflight
-from .hub import SUMS_FILE, Hub, HuggingFaceHub, verify_sums
+from .hub import SUMS_FILE, Hub, HuggingFaceHub, repair_command, verify_sums
 
+WEB_REVISION = "7d269862b280a05545009a244bdb0439be61a4ea"
 ENV_REPOS = {"web": "cybopal/full-duplex-cua-bench-browser-docker"}
 SUITES = ("web", "macos")
 # What running the suite takes, with the notices that belong to it. The package's repository also holds the source
@@ -112,25 +113,27 @@ def pull(suite: str, *, source: str | None = None, compose_dir: str | None = Non
         origin = {"source": "directory"}
     else:
         repo = repo or ENV_REPOS[suite]
+        revision = revision or (WEB_REVISION if repo == ENV_REPOS[suite] else "main")
         root = web.suite_dir(env_root) / PACKAGE_DIR
         root.mkdir(parents=True, exist_ok=True)
         only = RUNTIME_FILES + ((SOURCE_ARCHIVE,) if with_sources else ())
-        log(f"Downloading {repo} (revision {revision or 'main'}) to {root}: about {22 if with_sources else 9} GB")
-        commit = (hub or HuggingFaceHub()).download(repo, revision or "main", root, only)
+        log(f"Downloading {repo} (revision {revision}) to {root}: about {22 if with_sources else 9} GB")
+        commit = (hub or HuggingFaceHub()).download(repo, revision, root, only)
         if with_sources:
             log(f"The source archive is {root / SOURCE_ARCHIVE}; third_party/SOURCES.md has its checksum and content")
-        origin = {"source": "hub", "repo": repo, "revision": revision or "main", "commit": commit}
+        origin = {"source": "hub", "repo": repo, "revision": revision, "commit": commit}
         if (root / SUMS_FILE).is_file():
             sums = verify_sums(root, only=only)
             if not sums.ok:
                 raise UserError(f"{len(sums.missing)} file(s) missing and {len(sums.mismatched)} changed in {root}",
-                                "Repair the download by running the command again: duplexcua env pull web")
+                                "Repair the download by running the command again: " + repair_command(
+                                    "duplexcua env pull web", origin, directory=env_root, with_sources=with_sources))
     package = open_package(root, compose_dir)
     if verify:
         log("Verifying the image archive against the lock file (reads the whole archive)")
     verify_package(package, archive=verify)
     web.register_package(root, compose_dir, {**origin, "verified": verify}, env_root)
-    return {"root": str(root), **package.identity(), "apps": list(package.apps),
+    return {"root": str(root), **package.identity(), "hub_commit": origin.get("commit"), "apps": list(package.apps),
             "provision": list(package.provision), "verified": verify}
 
 

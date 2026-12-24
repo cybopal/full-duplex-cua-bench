@@ -12,10 +12,10 @@ from duplexcua.runner.plan import DATASET_RECORD
 from duplexcua.tasks import data_root
 
 from .errors import UserError
-from .hub import SUMS_FILE, Hub, HuggingFaceHub, verify_sums
+from .hub import SUMS_FILE, Hub, HuggingFaceHub, repair_command, verify_sums
 
 DATASET_REPO = "cybopal/full-duplex-cua-bench"
-DEFAULT_REVISION = "main"
+DEFAULT_REVISION = "fd28e42171655593c72e443fb55e57e22668be69"
 SUITES = ("web", "macos")
 SUITE_DIRS = ("audio", "tasks", "manifests", "env")  # each has one directory per suite
 SKIPPED = (".cache", ".git", DATASET_RECORD)
@@ -92,10 +92,10 @@ def fetch(*, data: str | os.PathLike[str] | None = None, revision: str | None = 
             copy_dataset(origin, destination.resolve())
         record.update(source="directory")
     else:
-        revision = revision or DEFAULT_REVISION
+        revision = revision or (DEFAULT_REVISION if repo == DATASET_REPO else "main")
         log(f"Downloading {repo} (revision {revision}) to {destination}")
         commit = (hub or HuggingFaceHub()).download(repo, revision, destination, only)
-        record.update(source="hub", repo=repo, revision=revision, commit=commit)
+        record.update(source="hub", repo=repo, revision=revision, commit=commit, suite=suite)
     suites = check_layout(destination)
     if (destination / SUMS_FILE).is_file():
         log("Verifying checksums")
@@ -106,10 +106,13 @@ def fetch(*, data: str | os.PathLike[str] | None = None, revision: str | None = 
                                                                     if len(bad) > 10 else "")
             raise UserError(f"{len(sums.missing)} file(s) missing and {len(sums.mismatched)} changed in "
                             f"{destination}:\n{listing}", "Do not use it for evaluation as it is. Repair it by running the "
-                            "command again: duplexcua fetch")
+                            "command again: " + repair_command("duplexcua fetch", record, directory=data))
         if sums.unlisted:
             log(f"Note: {len(sums.unlisted)} file(s) in {destination} are not part of the dataset "
                 f"(for example {sums.unlisted[0]})")
+            if any(name.startswith("audio/") for name in sums.unlisted):
+                log("Unlisted audio remains on disk. Check withdrawal notices and remove affected recordings "
+                    "and copies according to the dataset license. Fetch never deletes local files.")
         record.update(verified=True, sha256sums_sha256=sums.sums_sha256, files=sums.files)
     elif allow_unverified:
         log(f"Warning: {destination} has no {SUMS_FILE}; the dataset is recorded as unverified")

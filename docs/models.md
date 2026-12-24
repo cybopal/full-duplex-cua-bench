@@ -114,4 +114,4 @@ The model receives the user's speech, instructions, the tool list and the text o
 
 Write an adapter: one class that implements the agent session interface. [Extending](extending.md#add-a-protocol) shows how. Before you do, check whether a small proxy in front of your server can offer the OpenAI Realtime format; that needs no change to the benchmark.
 
-Version 1.1.0 supports agents that use the benchmark's tools. It does not expose a network interface for agents that control the computer through their own tools.
+Version 1.1.1 supports agents that use the benchmark's tools. It does not expose a network interface for agents that control the computer through their own tools.

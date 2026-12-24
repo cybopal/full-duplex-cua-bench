@@ -56,7 +56,9 @@ def test_fetch_from_the_hub_verifies_and_records_the_revision(published, tmp_pat
                                                    "sha256sums_sha256": sums, "verified": True}
     assert not any("not part of the dataset" in line for line in lines)  # the hub's cache and our record are fine
     # fetching again into the same directory verifies again and keeps working
-    assert F.fetch(data=tmp_path / "data", hub=hub, log=lines.append)["revision"] == "main"
+    assert F.fetch(data=tmp_path / "data", hub=hub, log=lines.append)["revision"] == F.DEFAULT_REVISION
+    assert len(F.DEFAULT_REVISION) == 40
+    assert F.fetch(data=tmp_path / "data", revision="main", hub=hub)["revision"] == "main"
 
 
 def test_fetch_from_a_directory(published, tmp_path, capsys, monkeypatch):
@@ -124,6 +126,7 @@ def test_changed_missing_and_extra_files(published, tmp_path):
     assert result.missing == ["tasks/web/scoring/items.json"] and result.unlisted == ["notes.txt"]
     with pytest.raises(UserError, match="1 file\\(s\\) missing and 1 changed") as error:
         F.fetch(data=tmp_path / "data", hub=Hub(root), log=lambda line: None)
+    assert "--revision 0123abcd" in str(error.value)
     assert "tasks/web/en.jsonl" in str(error.value) and "Do not use it for evaluation" in str(error.value)
     assert not (tmp_path / "data" / DATASET_RECORD).exists()
 
@@ -162,3 +165,26 @@ def test_hub_errors_say_what_to_do(tmp_path, monkeypatch):
     with pytest.raises(UserError, match="gated repository") as error:
         H.HuggingFaceHub().download("org/name", "main", tmp_path)
     assert "accept the terms" in str(error.value) and "hf auth login" in str(error.value)
+
+
+def test_repair_preserves_requested_suite_and_resolved_revision(published, tmp_path):
+    from duplexcua.cli.doctor import dataset_checks
+
+    root, _ = published
+    destination = tmp_path / "my data"
+    F.fetch(data=destination, revision="main", suite="web", hub=Hub(root))
+    (destination / "SHA256SUMS").write_text("broken")
+    check, = dataset_checks("web", str(destination))
+    assert "--revision 0123abcd --suite web" in str(check)
+    assert str(destination) in str(check)
+
+
+def test_unlisted_recording_warns_without_removing_local_files(published, tmp_path):
+    root, _ = published
+    directory = tmp_path / "local"
+    old = directory / "audio" / "web" / "retired.wav"
+    old.parent.mkdir(parents=True)
+    old.touch()
+    lines = []
+    F.fetch(data=directory, hub=Hub(root), log=lines.append)
+    assert old.exists() and "withdrawal" in " ".join(lines)

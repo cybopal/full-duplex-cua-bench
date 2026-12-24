@@ -28,8 +28,11 @@ uv run duplexcua tasks list --suite macos
 
 ## Preparing a seed
 
+Download `lume-0.9.0-darwin-arm64.pkg.tar.gz` from the [Lume 0.9.0 release](https://github.com/trycua/cua/releases/tag/lume-v0.9.0). Extract the archive, open the installer package and follow its prompts. Check that `lume --version` prints `0.9.0`.
+
 Use a dedicated Apple silicon Mac running macOS 26 with Lume 0.9.0 and APFS. Leave at least 80 GiB
 free after downloading the 22.89 GB [Lume archive](https://huggingface.co/datasets/cybopal/full-duplex-cua-bench-macos-lume).
+The 80 GiB check applies to the initial import. Keep room for disposable clones and trial output during evaluation.
 The guest runs macOS Sequoia 15.6.1. Keep the imported image, deployment record and SSH identities private.
 
 ```bash
@@ -79,7 +82,7 @@ uv run duplexcua report runs/mac-check
 
 Use `--voice synthetic` for the synthetic track. To run every supported item, use `--tasks supported` with a new output directory. The CLI checks the selection before starting any trials. If an explicit list or `--tasks all` includes an unsupported item, the command identifies the problem and stops. Report the selected IDs, dataset revision, voice track and item count with your results. Subset scores cannot be compared directly with whole-suite scores.
 
-If a spoken answer needs a judge, [configure a judge](../models.md) and run `uv run duplexcua score runs/mac-check --judge judge.yaml`. To continue an interrupted batch, repeat the original run command with `--resume` and the same output directory.
+If a spoken answer needs a judge, [configure a judge](../scoring.md#the-judge) and run `uv run duplexcua score runs/mac-check --judge judge.yaml`. To continue an interrupted batch, repeat the original run command with `--resume` and the same output directory.
 
 ## Disposable clones
 

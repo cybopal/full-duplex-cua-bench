@@ -51,6 +51,8 @@ def test_run_and_resume_pin_inputs(world, voice):
     plan = json.loads((path / "plan.json").read_bytes())
     assert plan["item_ids"] == ["CTL-NT-01"] and "private-key-path" not in str(plan)
     assert plan["environment"]["service_digest"] == "guest"
+    assert plan["suite_size"] == 2
+    assert "commit" in plan["code"]
     assert ("speech_bounds.json" in plan["voice_binding"]) == (voice == "human")
     assert (path / "trials/CTL-NT-01/trace.jsonl").is_file()
     lines = []

@@ -168,6 +168,16 @@ class VoiceLinkServer:
         deliveries: set[asyncio.Task] = set()
         responses: set[str | None] = {None}
 
+        checks = {}
+
+        async def before_start(ident):
+            future = checks[ident] = asyncio.get_running_loop().create_future()
+            try:
+                wire.send("check_start", utt_id=ident)
+                return await asyncio.wait_for(future, REQUEST_TIMEOUT)
+            finally:
+                checks.pop(ident, None)
+
         def snapshot() -> None:
             nonlocal previous
             state = link.activity()
@@ -241,7 +251,14 @@ class VoiceLinkServer:
                     if not clip.sha256 or clip.sha256 != msg["sha256"]:
                         raise SessionError("clip digest mismatch", "client")
                     clip = replace(clip, utt_id=msg["utt_id"], background=msg["background"])
-                    result = asdict(await link.play(clip, At(**msg["schedule"])))
+                    schedule = At(**msg["schedule"])
+                    if msg.get("check_start"):
+                        schedule = replace(schedule, before_start=lambda ident=clip.utt_id: before_start(ident))
+                    result = asdict(await link.play(clip, schedule))
+                elif method == "start_verdict":
+                    future = checks.get(msg["utt_id"])
+                    if future is not None and not future.done():
+                        future.set_result(msg["allowed"] is True)
                 elif method == "tool_result":
                     # A provider may wait for an acknowledgement. Keep ordered playback controls responsive.
                     task = asyncio.create_task(deliver(msg))
@@ -293,6 +310,8 @@ class RemoteVoiceLink:
         self.host, self.port, self.clock, self.info = host, port, clock, info
         self._token = token
         self._pending = {}
+        self._start_checks = {}
+        self._checking = set()
         self._state = Activity()
         self._uncommitted: tuple[str, ...] = ()
         self._owed: set[str | None] = set()
@@ -371,6 +390,13 @@ class RemoteVoiceLink:
         except Exception as exc:
             self._fail(exc)
 
+    async def _check_start(self, ident):
+        try:
+            allowed = await self._start_checks.pop(ident)()
+            self._wire.send("start_verdict", utt_id=ident, allowed=allowed)
+        except Exception as error:
+            self._fail(error)
+
     async def _receive(self):
         try:
             while True:
@@ -382,6 +408,11 @@ class RemoteVoiceLink:
                         waiter.set_result((msg["result"], stamp))
                 elif kind == "error":
                     raise SessionError("remote voice link failed", **msg["failure"])
+                elif kind == "check_start":
+                    # A guest read can overlap a tool reply. Keep the receiver free for acknowledgements.
+                    task = asyncio.create_task(self._check_start(msg["utt_id"]))
+                    self._checking.add(task)
+                    task.add_done_callback(self._checking.discard)
                 elif kind == "activity":
                     state = msg["state"]
                     state["input_pending"] = tuple(state["input_pending"])
@@ -474,8 +505,11 @@ class RemoteVoiceLink:
     async def play(self, clip: UserClip, schedule: At) -> Receipt:
         if not clip.file or not clip.sha256:
             raise ValueError("remote playback requires a manifest clip")
+        if schedule.before_start:
+            self._start_checks[clip.utt_id] = schedule.before_start
         data, _ = await self._rpc("play", file=clip.file, sha256=clip.sha256, utt_id=clip.utt_id,
-                                  background=clip.background, schedule=asdict(schedule))
+                                  background=clip.background, check_start=schedule.before_start is not None,
+                                  schedule=asdict(replace(schedule, before_start=None)))
         return Receipt(**data)
 
     async def tool_result(self, result: ToolResult, observation: Observation | None = None, *, respond: bool = True) -> ToolDelivery:
@@ -504,10 +538,14 @@ class RemoteVoiceLink:
 
     async def freeze(self) -> None:
         await self._rpc("freeze")
+        pending = tuple(self._checking)
+        for task in pending:
+            task.cancel()
+        await asyncio.gather(*pending, return_exceptions=True)
 
     async def _disconnect(self):
         self._closing = True
-        tasks = [task for task in (self._refresh, self._receiver) if task]
+        tasks = [task for task in (self._refresh, self._receiver, *self._checking) if task]
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)

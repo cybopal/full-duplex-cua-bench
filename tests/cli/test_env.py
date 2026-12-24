@@ -353,6 +353,15 @@ def test_a_pulled_package_is_downloaded_and_checked(package, tmp_path):
     assert not (root / E.SOURCE_ARCHIVE).exists()  # 13 GB that running does not need
     E.pull("web", hub=hub, with_sources=True, log=lambda line: None)
     assert (root / E.SOURCE_ARCHIVE).read_text() == "sources"
+    assert hub.asked == (E.ENV_REPOS["web"], E.WEB_REVISION)
+    assert len(E.WEB_REVISION) == 40
+    identity = S.registered_package().identity()
+    assert identity["hub_commit"] == "c0ffee"
+    path = next((root / "compose").glob("*/docker-compose.yml"))
+    path.write_text(path.read_text() + "\n")
+    assert S.registered_package().identity()["compose_sha256"] != identity["compose_sha256"]
+    E.pull("web", revision="main", hub=hub, log=lambda line: None)
+    assert hub.asked[1] == "main"
     with pytest.raises(UserError, match="cannot be combined with --from"):
         E.pull("web", source=str(package), with_sources=True)
     # a file the runtime needs is still checked

@@ -46,7 +46,7 @@ Allow about 1.6 to 2.3 minutes per Web item, or roughly 11 to 16 hours for a ful
 
 ## Can I run it on a Mac, on Windows or on ARM?
 
-Not the trials. The Web applications are Linux amd64 containers. Listing items, checking a model profile and scoring also work on a Mac.
+The Web suite requires a Linux amd64 host. The [macOS suite](environments/macos.md) runs on a dedicated Apple silicon Mac with macOS 26 and Lume 0.9.0. You can also list items, check a model profile and score saved runs on a Mac. Windows hosts are unsupported.
 
 ## Which macOS items can I run?
 

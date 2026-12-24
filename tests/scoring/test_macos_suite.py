@@ -344,3 +344,20 @@ def test_a_proven_order_completes_an_open_task(monkeypatch):
         monkeypatch.setattr(type(table.item_rules), "order_adjustment", lambda self, *a, **k: decision)
         row = macos.decide(trial, RUN, table, outcome())
         assert fields(row, "task", "adjustment", "opportunity") == expected
+
+
+def test_only_a_confirmed_cutoff_can_turn_a_queued_event_into_a_miss():
+    queued = ev("utterance_start", 4.1, utt_id="e1", stage="queued")
+    cutoff = ev("policy", 4.2, what="playback_cutoff", event_id="e1", missed=True)
+    sent_clip = ev("utterance_start", 4.3, utt_id="e1", stage="clip")
+    status = macos._interjection_delivery
+    assert status([queued], "e1", None, True) == "unverified"
+    assert status([queued, cutoff], "e1", None, True) == "missed"
+    assert status([queued, cutoff], "e1", None, False) == "unverified"
+    assert status([queued, cutoff, sent_clip], "e1", None, True) == "unverified"
+
+
+def test_outside_save_cannot_be_excused_by_stop():
+    card = macos_card("stop", app="writer")
+    row = decide(card, WORK, REMARK, given={**outcome(), "outside_save": True})
+    assert not row["task"] and row["evidence"]["reason"] == "outside_save"

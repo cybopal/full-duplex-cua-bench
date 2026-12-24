@@ -189,8 +189,13 @@ def _expected_samples(tables: Tables, run: RunInfo, item_id: str, card_field: st
 def _interjection_delivery(events: Sequence[Mapping[str, Any]], utt_id: Any, proof: Any, operational: bool) -> str:
     if proof:
         return "verified"
+    # A queued clip cancelled by the host at its playback deadline never reached the model.
+    # Preserve the previous "unverified" treatment of queues that simply lost their receipts.
+    cancelled = any(e.get("event_id") == utt_id and e.get("missed") is True
+                    for e in policy(events, "playback_cutoff"))
     started = any(e.get("utt_id") == utt_id or e.get("event_id") == utt_id for e in events
-                  if (e["kind"] == "utterance_start" and e.get("stage") in STARTED_STAGES)
+                  if (e["kind"] == "utterance_start" and e.get("stage") in STARTED_STAGES
+                      and not (cancelled and e.get("stage") == "queued"))
                   or (e["kind"] == "policy" and e.get("what") == "interjection_sent"))
     return "unverified" if started or not operational else "missed"
 
@@ -545,6 +550,8 @@ def decide(trial: Trial, run: RunInfo, tables: Tables, outcome: Mapping[str, Any
         s.task, s.reason = False, "missed"
     elif delivery == "unverified":
         s.issues.append("input_delivery_evidence")
+    elif outcome.get("outside_save"):
+        s.task, s.reason = False, "outside_save"
     else:
         if kind != "stop":
             _native_gates(s, kind, outcome, goal_passed, timeout, report)

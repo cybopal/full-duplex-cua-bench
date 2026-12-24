@@ -360,7 +360,7 @@ class LocalVoiceLink:
         if isinstance(self.track, QueueTrack):
             if schedule.role == "nudge" and (self._calls_open or schedule.role in self.track.suppressed):
                 return Receipt(clip.utt_id, schedule.start_t, end_t, queued=False)
-            self.track.enqueue(clip, schedule.role, schedule.pause_after_s)
+            self.track.enqueue(clip, schedule.role, schedule.pause_after_s, schedule.before_start)
             self._emit(ClipEvent(self.clock.now(), clip.utt_id, schedule.role, "queued",
                                  {"clip": {"file": clip.file, "sha256": clip.sha256}}))
         else:

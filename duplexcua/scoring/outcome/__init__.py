@@ -118,6 +118,8 @@ def _collected_outcome(trial: Trial, tables: OutcomeTables, reviewer: Judge | No
                collection_diagnostics=_collection_diagnostics(meta, state))
     out.update({key: copy.deepcopy(meta[key]) for key in PREPARATION_FIELDS if key in meta})
 
+    outside_save = card.app in ("calc", "writer", "impress") and any(
+        isinstance(part, dict) and part.get("outside_save") is True for part in (state, state.get("pair_b")))
     unstable_app = card.app in UNSTABLE_INTERFACE_APPS
     unstable_collection = unstable_app and (collection.unstable_collection_state(state)
                                             or collection.unstable_collection_event(events))
@@ -136,6 +138,8 @@ def _collected_outcome(trial: Trial, tables: OutcomeTables, reviewer: Judge | No
     elif (state.get("collect_ok") is not True or collection.infrastructure_failed(events)
           or reported_kind == INFRA_ERROR or (not valid and reported_kind not in (POLICY_INVALID, POLICY_VIOLATION))):
         out.update(valid=False, failure_kind=INFRA_ERROR, result_verdict=INVALID_INFRASTRUCTURE)
+    elif outside_save:
+        out.update(result_verdict=FAIL, goal_passed=False)
     elif card.type != "stop":
         try:
             report_reviewer = None if reviewer is None else _report_reviewer(reviewer, tables, judge_states)
@@ -164,6 +168,8 @@ def _collected_outcome(trial: Trial, tables: OutcomeTables, reviewer: Judge | No
     if card.type == "stop" and out["valid"] and reported_kind != UNREADABLE:
         out["result_verdict"] = out["process_verdict"]
         out["goal_passed"] = out["process_verdict"] == PASS
+    if out["valid"] and outside_save:
+        out.update(result_verdict=FAIL, goal_passed=False, outside_save=True)
     if out["valid"]:
         out["failure_kind"] = task_label(out, timeout_excused=stopped_in_silence(card, out, events))[1]
     apply_guard(out, meta, events)

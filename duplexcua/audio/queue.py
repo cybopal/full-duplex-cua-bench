@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 from collections import deque
 from dataclasses import dataclass, field
+from typing import Awaitable, Callable
 
 import numpy as np
 
@@ -29,6 +30,7 @@ class Delivery:
     stop_ms: float = -1.0
     sent: bool = False
     confirmed: bool = False
+    before_start: Callable[[], Awaitable[bool]] | None = None
 
     def ready(self) -> bool:
         return self.sent and (self.role == "background" or (
@@ -51,13 +53,14 @@ class QueueTrack:
         self.suppressed = set()
         self.intervals = []
 
-    def enqueue(self, clip: UserClip, role: str, pause: float):
+    def enqueue(self, clip: UserClip, role: str, pause: float, before_start=None):
         import audioop
         if len(clip.pieces) != 1 or clip.utt_id in self.deliveries:
             raise ValueError("expected one unique recording")
         piece, = clip.pieces
         pcm = np.rint(piece.samples * 32768).clip(-32768, 32767).astype("<i2").tobytes()
         delivery = Delivery(clip.utt_id, role, pcm, piece.onset, piece.end, pause)
+        delivery.before_start = before_start
         if role == "background":
             source, target = audioop.rms(pcm, 2), audioop.rms(self.opening, 2)
             if self.background or not source or not target:
@@ -116,6 +119,18 @@ class QueueTrack:
             raw = audioop.add(raw, data.ljust(size * 2, b"\0"), 2)
         return raw, parts
 
+    async def next_block(self, now, size, busy, drop):
+        while True:
+            raw, parts = self.take(now(), size, busy(), drop)
+            current = self.current
+            if current is None or current.before_start is None:
+                return raw, parts
+            check, current.before_start = current.before_start, None
+            if await check():
+                return raw, parts
+            self.current = None
+            drop(current)
+
     def record(self, delivery, count, stream_ms, now):
         d = delivery
         start = max(now, d.media_end)
@@ -150,8 +165,8 @@ class RelativePump:
         sent_samples = 0
         state = last = None
         while True:
-            raw, parts = track.take(link.clock.raw(), round(SAMPLE_RATE * block), link.activity().calls_open,
-                                    link.drop_clip)
+            raw, parts = await track.next_block(link.clock.raw, round(SAMPLE_RATE * block),
+                                                lambda: link.activity().calls_open, link.drop_clip)
             if track.current is None or track.current.offset == 0:
                 state = None
             if self.audio.sample_rate != SAMPLE_RATE:

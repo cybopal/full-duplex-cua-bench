@@ -9,14 +9,16 @@ The task definitions, expected values and recordings are distributed separately 
 3. Choose one download command from the repository root.
 
 ```bash
-uv run duplexcua fetch                        # revision main
+uv run duplexcua fetch                        # pinned dataset revision
 uv run duplexcua fetch --revision REV         # a tag or commit, for results you want to repeat
 uv run duplexcua fetch --suite web            # without the macOS items and speech, about 0.4 GB less
 ```
 
 The files go to `DUPLEXCUA_DATA`, by default `~/.cache/duplexcua/data`. Set the variable, or pass `--data DIR`, to use another place. The dataset is about 1.2 GB.
 
-`fetch` checks the files listed in `SHA256SUMS` for the requested suites. A Hub download records the repository, revision and resolved commit. Every run copies that record. If verification fails, repeat the download with the same options.
+`fetch` checks the files listed in `SHA256SUMS` for the requested suites. A Hub download records the repository, revision and resolved commit. Every run copies that record. If verification fails, repeat the download with the same options. The default revision is pinned to the code release. Use `--revision main` to request the latest dataset explicitly.
+
+Updating a directory leaves unlisted files in place. Review any warning about leftover audio. If you receive a valid withdrawal notice, stop using the affected recordings immediately and follow the [license](https://huggingface.co/datasets/cybopal/full-duplex-cua-bench/blob/main/LICENSE) instructions for deleting copies and derivatives, including older downloads and caches, and confirming compliance within 30 days of receipt.
 
 On a host without access to Hugging Face, copy a complete dataset directory there and run `uv run duplexcua fetch --from DIR`. Links in that directory are followed, so the result holds real files. Record the original revision separately because a local import records the source directory. Each user needs authorized access and must accept the terms.
 
@@ -33,8 +35,8 @@ tasks/macos/en.jsonl            macOS items
 tasks/macos/base_tasks.json     macOS tasks: setup, what to collect, checks
 tasks/macos/scoring/            per-item scoring parameters
 env/web/                        facts about the seeded applications that triggers and checks need
-env/macos/plans.json            setup plans for 57 of the 91 macOS base tasks
-env/macos/files/                62 files referenced by those plans, named by SHA-256
+env/macos/plans.json            setup plans for all 91 macOS base tasks
+env/macos/files/                116 files referenced by those plans, named by SHA-256
 audio/<suite>/human/<voice>/       recordings
 audio/<suite>/synthetic/<voice>/   synthesized speech
 manifests/<suite>/              which voice speaks which item; clip index; timing annotations

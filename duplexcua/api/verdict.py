@@ -44,6 +44,7 @@ class Report(TypedDict):
     adapter: str | None
     status: Literal["complete", "incomplete"]
     items: int
+    selection: dict[str, int | bool | None]
     judge: dict[str, Any]
     metrics: dict[str, float | None] | None  # the five benchmark metrics and the median response time
     bounds: dict[str, list[float | None]] | None  # metric -> [lowest, highest]

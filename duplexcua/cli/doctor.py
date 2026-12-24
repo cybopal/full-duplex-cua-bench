@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
+import json
 import os
 import platform
 import shutil
@@ -13,13 +14,13 @@ from pathlib import Path
 from typing import Any, Callable, Sequence
 
 from duplexcua.runner import model_profile
-from duplexcua.runner.plan import dataset_identity, subsets
+from duplexcua.runner.plan import DATASET_RECORD, dataset_identity, subsets
 from duplexcua.tasks import DATA_ENV, Dataset, data_root
 
 from . import host, judge as judge_checks
 from .env import parse_subnet, require_web
 from .errors import UserError
-from .hub import SUMS_FILE, file_sha256
+from .hub import SUMS_FILE, file_sha256, repair_command
 
 OK, WARN, FAIL = "ok", "warning", "FAIL"
 MIN_ENGINE = host.ISOLATED_MIN_ENGINE
@@ -185,20 +186,27 @@ def requirement_checks(data: str | None, env_root: str | None, base_port: int | 
 
 def dataset_checks(suite: str, data: str | None = None, revision: str | None = None) -> list[Check]:
     root = data_root(data)
+    try:
+        receipt = json.loads((root / DATASET_RECORD).read_bytes())
+    except (OSError, ValueError):
+        receipt = {}
+    if revision:
+        receipt = {"revision": revision}
+    repair = repair_command("duplexcua fetch", receipt, directory=data)
     languages = sorted(p.stem for p in (root / "tasks" / suite).glob("*.jsonl"))
     if not languages:
         return [Check("dataset", FAIL, f"no {suite} items in {root}",
-                      f"Fetch the dataset with `duplexcua fetch` (or point ${DATA_ENV} / --data at it).")]
+                      f"Fetch the dataset with `{repair}` (or point ${DATA_ENV} / --data at it).")]
     identity = dataset_identity(root)
     sums = root / SUMS_FILE
     if identity["sha256sums_sha256"] and (not sums.is_file() or file_sha256(sums) != identity["sha256sums_sha256"]):
-        return [Check("dataset", FAIL, f"{root} was changed after it was fetched", "Fetch it again with: duplexcua fetch")]
+        return [Check("dataset", FAIL, f"{root} was changed after it was fetched", f"Fetch it again with: {repair}")]
     label = identity["revision"] or "unrecorded"
     commit = f" ({identity['commit'][:12]})" if identity["commit"] else ""
     out = []
     if revision is not None and revision not in (identity["revision"], identity["commit"]):
         out.append(Check("dataset", FAIL, f"{root} holds revision {label}{commit}, not {revision}",
-                         f"Fetch it with: duplexcua fetch --revision {revision}"))
+                         f"Fetch it with: {repair}"))
     elif identity["verified"] is not True:
         out.append(Check("dataset", WARN, f"{root} ({', '.join(languages)}); origin not verified",
                          "Fetch the dataset with `duplexcua fetch` so that its revision and checksums are "
@@ -227,17 +235,18 @@ def environment_checks(env_root: str | None = None, which: Callable[[str], str |
 
     out = []
     package = None
+    repair = repair_command("duplexcua env pull web", web.package_source(env_root), directory=env_root)
     try:
         package = web.registered_package(env_root)
     except PackageError as exc:
-        out.append(Check("environment", FAIL, str(exc).split(". ")[0], "Get it with: duplexcua env pull web"))
+        out.append(Check("environment", FAIL, str(exc).split(". ")[0], f"Get it with: {repair}"))
     else:
         if package.env_api not in SUPPORTED_ENV_API:
             out.append(Check("environment", FAIL, f"{package.root}: interface version {package.env_api}",
                              f"This version of duplexcua supports {', '.join(SUPPORTED_ENV_API)}: get the matching "
                              f"package with `duplexcua env pull web`."))
         elif not package.archive.is_file():
-            out.append(Check("environment", FAIL, f"{package.archive} is missing", "Get it again with: duplexcua env pull web"))
+            out.append(Check("environment", FAIL, f"{package.archive} is missing", f"Get it again with: {repair}"))
         elif web.package_source(env_root).get("verified") is not True:
             out.append(Check("environment", WARN, f"{package.root}: the image archive was not verified",
                              f"Verify it with: duplexcua env pull web --from {package.root}"))

@@ -166,12 +166,12 @@ The benchmark apps use known passwords. Run them on a dedicated host or one shar
 
 ## Scope of this release
 
-| | Status in 1.1.0 |
+| | Status in 1.1.1 |
 | --- | --- |
 | Web suite, English and Chinese, human and synthetic speech | Runs and scores |
 | macOS suite | Run `uv run duplexcua tasks list --suite macos --tasks supported` to see which items your dataset and runtime can run. Report the selection alongside the score. See the [macOS guide](docs/environments/macos.md). |
 | What the agent sees | Accessibility-tree text. Screenshot modes are not included |
-| Evaluating a general agent over the network, or a finished product through its own interface | Not supported in 1.1.0 |
+| Evaluating a general agent over the network, or a finished product through its own interface | Not supported in 1.1.1 |
 
 Section 5 of the paper describes a separate study of a finished product. The dataset includes the results in `results/skydive.csv`. The study used a different protocol, so its scores cannot be compared directly with the Web reference results. See the [roadmap](docs/roadmap.md).
 

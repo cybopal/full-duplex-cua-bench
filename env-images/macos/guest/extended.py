@@ -224,6 +224,8 @@ def collect(app, cfg):
             if not office.running():
                 raise RuntimeError("LibreOffice is not running")
             docs = office.query(app, document=cfg["document"])["documents"]
+            if any(row.get("outside_save") for row in docs):
+                return dict(app=app, collect_ok=True, collect_errors=[], outside_save=True, batch3=data)
             data["documents"] = docs
             paths = [unquote(urlsplit(row["url"]).path) for row in docs]
             for path in paths:

@@ -166,12 +166,12 @@ uv run duplexcua score --judge judge.yaml
 
 ## 发布范围
 
-| 功能 | 1.1.0 版支持情况 |
+| 功能 | 1.1.1 版支持情况 |
 | --- | --- |
 | Web 套件 | 英语和普通话均支持真人录音和合成语音，可运行和评分 |
 | macOS 套件 | 使用 `uv run duplexcua tasks list --suite macos --tasks supported` 查看当前数据集和运行环境支持的题目。报告成绩时请注明选题范围。详见 [macOS 指南](docs/environments/macos.md)。 |
 | 智能体的观察方式 | 提供辅助功能树文本，暂不支持截图模式 |
-| 通过网络评测通用智能体，或通过成品自身的界面评测 | 1.1.0 版不支持 |
+| 通过网络评测通用智能体，或通过成品自身的界面评测 | 1.1.1 版不支持 |
 
 论文第 5 节单独研究了一款成品，结果见数据集中的 `results/skydive.csv`。这项研究采用了不同的评测协议，成绩无法与 Web 参考成绩直接比较。详见[路线图](docs/roadmap.md)。
 

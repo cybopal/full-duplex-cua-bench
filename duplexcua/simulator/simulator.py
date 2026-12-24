@@ -285,12 +285,14 @@ class QueuedSimulator(UserSimulator):
         self.utterances.append(u)
 
         async def schedule_clip():
-            receipt = await self.link.play(clip, At(at, role=role, pause_after_s=pause))
+            check = getattr(self._env, "playback_check", None)
+            schedule = At(at, role=role, pause_after_s=pause, before_start=check(ident) if check else None)
+            receipt = await self.link.play(clip, schedule)
             what = "interjection" if background else role
             self.trace.log("policy", what=what + "_requested", event_id=ident, field=field,
                            receipt={"utt_id": receipt.utt_id, "queued": receipt.queued},
                            clip={"id": clip.file, "sha256": clip.sha256}, pause_after_s=pause)
-            if ident in self.deliveries and self.deliveries[ident] != "heard":
+            if self.deliveries.get(ident) == "sent":
                 self.deliveries[ident] = "accepted" if receipt.queued else "rejected"
             if receipt.queued and role == NUDGE:
                 self._queued_nudges.add(ident)

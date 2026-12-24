@@ -19,6 +19,7 @@ import difflib
 import hashlib
 import json
 import os
+import subprocess
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -36,6 +37,24 @@ VOLATILE = ("created_utc",)  # plan fields that may differ between a run and its
 
 class PlanError(ValueError):
     """The request cannot be planned, or does not match the saved plan of the run."""
+
+
+def code_identity() -> dict[str, Any]:
+    """Record the actual checkout only when this package belongs to it, never the caller's cwd."""
+    root = Path(__file__).resolve().parents[2]
+    if (root / ".git").exists():
+        def git(*args):
+            return subprocess.check_output(["git", "-C", str(root), *args], stderr=subprocess.DEVNULL,
+                                           timeout=5, text=True,
+                                           env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")}).strip()
+        try:
+            git("ls-files", "--error-unmatch", "duplexcua/runner/plan.py")
+            commit = git("rev-parse", "--verify", "HEAD")
+            dirty = bool(git("status", "--porcelain", "--", "duplexcua", "env-images", "pyproject.toml", "uv.lock"))
+            return {"source": "git", "commit": commit, "dirty": dirty}
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return {"source": "package", "commit": None, "dirty": None}
 
 
 def dataset_identity(root: str | os.PathLike[str]) -> dict[str, Any]:
@@ -171,7 +190,7 @@ def build_plan(*, suite: str, language: str, voice: str, tasks: str, item_ids: S
     return {
         "version": PLAN_VERSION, "suite": suite, "language": language, "voice": voice, "system": system,
         "adapter": adapter, "tasks": tasks, "item_ids": list(item_ids), "max_attempts": MAX_ATTEMPTS,
-        "code_version": code_version, "dataset": dict(dataset), "model": dict(model),
+        "code_version": code_version, "code": code_identity(), "dataset": dict(dataset), "model": dict(model),
         "model_config_sha256": model_digest, "platform_profile_sha256": digest(profile),
         "item_cost_cap_usd": item_cost_cap_usd,
         "environment": dict(environment), "voice_binding": dict(voice_binding) if voice_binding else None,

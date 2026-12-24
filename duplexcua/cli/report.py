@@ -10,7 +10,7 @@ from typing import Any, Mapping
 from duplexcua.runner.batch import DONE, FAILED, LEDGER_FILE, PENDING, run_status
 from duplexcua.runner.budget import read_spent
 from duplexcua.runner.model_profile import load_judge
-from duplexcua.runner.plan import dataset_identity, read_plan
+from duplexcua.runner.plan import code_identity, dataset_identity, read_plan
 from duplexcua.scoring import score_run, write_scores
 from duplexcua.scoring.judge import JudgeConfig
 from duplexcua.tasks import Dataset, data_root
@@ -72,6 +72,7 @@ def score(run_dir: str | os.PathLike[str], *, data: str | None = None, judge: st
     from duplexcua import __version__
 
     record["code_version"] = __version__
+    record["code"] = code_identity()
     (out / SCORING_FILE).write_text(json.dumps(record, indent=1) + "\n")
     return result.report()
 
@@ -109,6 +110,8 @@ def render(run_dir: str | os.PathLike[str]) -> str:
              f"  {_plural(planned, 'item')} planned: {len(state[DONE])} with a result, {len(state[FAILED])} with "
              f"failed attempts only, {len(state[PENDING])} not run",
              f"  used: {read_spent(run_dir / LEDGER_FILE)} (all attempts)"]
+    if plan.get("suite_size") and planned < plan["suite_size"]:
+        lines.append(f"  SUBSET: {planned} of {plan['suite_size']} items in this suite and language.")
     merged = plan.get("merged_from")
     if merged:
         lines.append(f"  merged from {len(merged)} runs: {', '.join(part['run'] for part in merged)}")

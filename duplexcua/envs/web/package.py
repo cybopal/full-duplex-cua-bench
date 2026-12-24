@@ -36,7 +36,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-from duplexcua.envs.web.deployment import Run, inventory, run_command
+from duplexcua.envs.web.deployment import COMPOSE_LAYOUT, Run, inventory, run_command
 
 ENV_DIR_ENV = "DUPLEXCUA_ENV_DIR"
 DEFAULT_ENV_DIR = "~/.cache/duplexcua/env"
@@ -84,6 +84,7 @@ class EnvPackage:
     lock: Mapping[str, Any]
     lock_sha256: str
     compose_dir: Path
+    hub_commit: str | None = None
 
     @property
     def apps(self) -> tuple[str, ...]:
@@ -129,7 +130,10 @@ class EnvPackage:
 
     def identity(self) -> dict[str, Any]:
         """What a run records about the package."""
-        return {"suite": SUITE, "layout": self.layout, "lock_sha256": self.lock_sha256,
+        compose = {p.relative_to(self.compose_dir).as_posix(): file_sha256(p)
+                   for p in sorted(self.compose_dir.glob(COMPOSE_LAYOUT.format(app="*")))}
+        return {"hub_commit": self.hub_commit, "compose_sha256": compose,
+                "suite": SUITE, "layout": self.layout, "lock_sha256": self.lock_sha256,
                 "images_sha256": self.lock["images_sha256"], "env_api": self.env_api,
                 "service_sha256": self.service_sha256,
                 "images": {name: list(pair) for name, pair in sorted(self.images.items())}}

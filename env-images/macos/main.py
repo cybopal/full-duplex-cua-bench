@@ -129,7 +129,23 @@ class Service:
             if not ((phase == "initial" and not self.sealed) or (phase == "final" and self.audit_closed)):
                 raise ValueError("invalid collection phase")
             task = self.prepared[params["task"]]
-            return collect.state(task["app"], task["collect"])
+            app = task["app"]
+            office_task = app in ("writer", "calc")
+            actions = None
+            if office_task and phase == "final" and params["task"] == 0:
+                from guest.office_ui import dismiss
+
+                actions = dismiss()
+            state = collect.state(app, task["collect"])
+            if actions is not None:
+                state["office_cleanup"] = actions
+            if state.get("outside_save") and phase == "initial":
+                raise ValueError("unexpected Office document at setup")
+            if office_task and params.get("preserve") and state["collect_ok"] and not state.get("outside_save"):
+                from guest.office import preserve
+
+                preserve(app, state)
+            return state
         if method == "collect.extra" and self.prepared and self.audit_closed:
             return collect.state(self.prepared[0]["app"], params["config"])
         if method == "sample" and self.prepared and self.audit and not self.sealed:

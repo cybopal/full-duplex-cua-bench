@@ -76,7 +76,8 @@ def registered_package(env_root: str | os.PathLike[str] | None = None) -> EnvPac
         record = json.loads(path.read_bytes())
     except (OSError, ValueError):
         raise PackageError("no Web environment package on this host yet. Get it with: duplexcua env pull web") from None
-    return open_package(record["root"], record.get("compose_dir"))
+    package = open_package(record["root"], record.get("compose_dir"))
+    return replace(package, hub_commit=(record.get("source") or {}).get("commit"))
 
 
 # ------------------------------------------------------------------------------------------- deployment state

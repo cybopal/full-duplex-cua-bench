@@ -317,14 +317,24 @@ def collect(desktop, suffix, source_paths=()):
     docs = [
         d for d in enum(desktop.Components) if hasattr(d, "getURL") and d.getURL().lower().endswith(suffix)
     ]
+    roots = [os.path.expanduser("~/" + name) for name in ("Desktop", "Documents", "QA", "Downloads")]
     for doc in docs:
         url = doc.getURL()
+        parts = urlsplit(url)
+        p = unquote(parts.path)
+        if parts.scheme != "file" or parts.netloc not in ("", "localhost") or os.path.realpath(p) != p:
+            raise ValueError("non-canonical Office URL")
+        if not any(p.startswith(root + "/") for root in roots):
+            # Do not read, export or log the out-of-scope document.
+            out.append({"outside_save": True})
+            continue
         live = snapshot(doc)
-        p = unquote(urlsplit(url).path)
         disk = saved_snapshot(desktop, p, suffix)
         out.append(dict(url=url, modified=doc.isModified(), live=live, disk=disk, source_only=False))
-    known = {unquote(urlsplit(d["url"]).path) for d in out}
+    known = {unquote(urlsplit(d["url"]).path) for d in out if "url" in d}
     for p in source_paths:
+        if os.path.realpath(p) != p or not any(p.startswith(root + "/") for root in roots):
+            raise ValueError("unexpected Office input path")
         if p not in known and os.path.isfile(p):
             disk = saved_snapshot(desktop, p, suffix)
             out.append(dict(url="file://" + p, modified=False, live=disk, disk=disk, source_only=True))
