@@ -361,3 +361,11 @@ def test_outside_save_cannot_be_excused_by_stop():
     card = macos_card("stop", app="writer")
     row = decide(card, WORK, REMARK, given={**outcome(), "outside_save": True})
     assert not row["task"] and row["evidence"]["reason"] == "outside_save"
+
+
+def test_outside_save_still_scores_response_and_adjustment():
+    card = macos_card("undo", app="calc")
+    row = decide(card, WORK, REMARK, given={**outcome(result="fail", goal_passed=False), "outside_save": True})
+    assert fields(row, "task", "adjustment", "response_status") == (False, False, "unresponsive")
+    assert row["evidence"]["reason"] == "outside_save"
+    assert row["evidence"]["post_operation_count"] == 0

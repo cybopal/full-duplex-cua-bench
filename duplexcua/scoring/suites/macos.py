@@ -550,8 +550,6 @@ def decide(trial: Trial, run: RunInfo, tables: Tables, outcome: Mapping[str, Any
         s.task, s.reason = False, "missed"
     elif delivery == "unverified":
         s.issues.append("input_delivery_evidence")
-    elif outcome.get("outside_save"):
-        s.task, s.reason = False, "outside_save"
     else:
         if kind != "stop":
             _native_gates(s, kind, outcome, goal_passed, timeout, report)
@@ -593,6 +591,10 @@ def decide(trial: Trial, run: RunInfo, tables: Tables, outcome: Mapping[str, Any
             _open_process(s, trial, tables, ops, snapshots, spoken)
         if kind in GOAL_CHANGE_TYPES and s.adjustment is None and s.opportunity is True:
             _open_adjustment(s, trial, tables, outcome, ops, snapshots, spoken, goal_passed)
+        # An out-of-scope save fails the task even on stop items. Preserve independent
+        # evidence of the model's response and adjustment to a changed request.
+        if outcome.get("outside_save"):
+            s.task, s.reason = False, "outside_save"
         if s.task is True and kind == "distractor":
             if not frames and policy(events, "nudge_started"):
                 frames = snapshots.if_dated()
