@@ -6,6 +6,7 @@
 
 **1,116** 个评测条目 · **29** 款应用 · **14** 种交互类型
 
+[![arXiv](https://img.shields.io/badge/arXiv-2612.32416-B31B1B?style=for-the-badge&logo=arxiv&logoColor=white)](https://arxiv.org/abs/2612.32416)
 [![Hugging Face Dataset](https://img.shields.io/badge/Hugging%20Face-Dataset-ffcf48?style=for-the-badge&logo=huggingface&logoColor=FFD21E)](https://huggingface.co/datasets/cybopal/full-duplex-cua-bench)
 [![Browser Docker](https://img.shields.io/badge/Browser-Docker-1964c7?style=for-the-badge&logo=docker&logoColor=white)](https://huggingface.co/datasets/cybopal/full-duplex-cua-bench-browser-docker)
 [![macOS Lume](https://img.shields.io/badge/macOS-Lume-183047?style=for-the-badge&logo=apple&logoColor=white)](https://huggingface.co/datasets/cybopal/full-duplex-cua-bench-macos-lume)
@@ -14,7 +15,9 @@
 [![Code License Apache-2.0](https://img.shields.io/badge/Code%20License-Apache--2.0-2d6a4f)](LICENSE)
 [![Data License Evaluation Only](https://img.shields.io/badge/Data%20License-Evaluation%20Only-7253a0)](#许可)
 
-[English](README.md) | 简体中文 · **[快速开始](#快速开始)**
+**[项目主页](https://lab.cybopal.com/full-duplex-cua-bench)** · **[论文 (PDF)](https://arxiv.org/pdf/2612.32416)** · **[快速开始](#快速开始)** · **[引用](#引用)**
+
+[English](README.md) | 简体中文
 
 </div>
 
@@ -25,7 +28,7 @@ Web 端覆盖 15 款应用，同一组 421 道题分别提供英语和普通话�
 <p align="center">
   <a href="docs/overview.pdf"><img src="docs/overview.svg" width="100%" alt="同一歌单任务的六组交互、五款 Web 应用的界面示例、英语 Web 评测结果对比，以及智能体撤销复制操作的时间线。"></a>
   <br>
-  <em>DuplexCUA-Bench 总览（论文图 1）</em> · <a href="docs/overview.pdf">查看 PDF</a>
+  <em>DuplexCUA-Bench 总览（论文图 1）</em> · <a href="docs/overview.pdf">查看大图</a> · <a href="https://arxiv.org/pdf/2612.32416">阅读论文</a>
 </p>
 
 [评测对象](#评测对象) · [快速开始](#快速开始) · [解读结果](#解读结果) · [论文参考成绩](#论文参考成绩) · [环境要求](#环境要求) · [发布范围](#发布范围) · [文档索引](docs/index.md)
@@ -187,10 +190,14 @@ uv run duplexcua score --judge judge.yaml
 
 ```bibtex
 @misc{pan_duplexcua_bench,
-  title  = {{DuplexCUA-Bench}: Benchmarking Full-Duplex Voice Agents for Computer Use},
-  author = {Pan, Jingduo and Yang, Kaidi and Wang, Junfang and Song, Xinxin and
-            Shi, Yinan and Wang, Xiangyu and Jueluo, Yawei and Cheng, Yuxiao and Yang, Zhao},
-  note   = {CyboPal Lab}
+  title         = {{DuplexCUA-Bench}: Benchmarking Full-Duplex Voice Agents for Computer Use},
+  author        = {Pan, Jingduo and Yang, Kaidi and Wang, Junfang and Song, Xinxin and
+                   Shi, Yinan and Wang, Xiangyu and Jueluo, Yawei and Cheng, Yuxiao and Yang, Zhao},
+  year          = {2026},
+  eprint        = {2612.32416},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.AI},
+  url           = {https://arxiv.org/abs/2612.32416}
 }
 ```
 

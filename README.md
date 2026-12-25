@@ -6,6 +6,7 @@
 
 **1,116** items · **29** apps · **14** interaction types
 
+[![arXiv](https://img.shields.io/badge/arXiv-2612.32416-B31B1B?style=for-the-badge&logo=arxiv&logoColor=white)](https://arxiv.org/abs/2612.32416)
 [![Hugging Face Dataset](https://img.shields.io/badge/Hugging%20Face-Dataset-ffcf48?style=for-the-badge&logo=huggingface&logoColor=FFD21E)](https://huggingface.co/datasets/cybopal/full-duplex-cua-bench)
 [![Browser Docker](https://img.shields.io/badge/Browser-Docker-1964c7?style=for-the-badge&logo=docker&logoColor=white)](https://huggingface.co/datasets/cybopal/full-duplex-cua-bench-browser-docker)
 [![macOS Lume](https://img.shields.io/badge/macOS-Lume-183047?style=for-the-badge&logo=apple&logoColor=white)](https://huggingface.co/datasets/cybopal/full-duplex-cua-bench-macos-lume)
@@ -14,7 +15,9 @@
 [![Code License Apache-2.0](https://img.shields.io/badge/Code%20License-Apache--2.0-2d6a4f)](LICENSE)
 [![Data License Evaluation Only](https://img.shields.io/badge/Data%20License-Evaluation%20Only-7253a0)](#license)
 
-English | [简体中文](README.zh-CN.md) · **[Quickstart](#quickstart)**
+**[Project Page](https://lab.cybopal.com/full-duplex-cua-bench)** · **[Paper (PDF)](https://arxiv.org/pdf/2612.32416)** · **[Quickstart](#quickstart)** · **[Citation](#citation)**
+
+English | [简体中文](README.zh-CN.md)
 
 </div>
 
@@ -25,7 +28,7 @@ The Web suite covers 15 apps with the same 421 items in English and Mandarin Chi
 <p align="center">
   <a href="docs/overview.pdf"><img src="docs/overview.svg" width="100%" alt="Six interaction groups illustrated with one playlist task, five sample Web interfaces from a benchmark covering 29 applications, an English Web performance comparison, and a timeline of an agent undoing a copy."></a>
   <br>
-  <em>DuplexCUA-Bench overview (Figure 1 in the paper)</em> · <a href="docs/overview.pdf">View PDF</a>
+  <em>DuplexCUA-Bench overview (Figure 1 in the paper)</em> · <a href="docs/overview.pdf">View figure</a> · <a href="https://arxiv.org/pdf/2612.32416">Read the paper</a>
 </p>
 
 [What you can evaluate](#what-you-can-evaluate) · [Quickstart](#quickstart) · [Reading a result](#reading-a-result) · [Reference results](#reference-results-from-the-paper) · [Requirements](#requirements) · [Scope](#scope-of-this-release) · [Documentation](docs/index.md)
@@ -187,10 +190,14 @@ Please keep task texts, transcripts and recordings out of public issues in this 
 
 ```bibtex
 @misc{pan_duplexcua_bench,
-  title  = {{DuplexCUA-Bench}: Benchmarking Full-Duplex Voice Agents for Computer Use},
-  author = {Pan, Jingduo and Yang, Kaidi and Wang, Junfang and Song, Xinxin and
-            Shi, Yinan and Wang, Xiangyu and Jueluo, Yawei and Cheng, Yuxiao and Yang, Zhao},
-  note   = {CyboPal Lab}
+  title         = {{DuplexCUA-Bench}: Benchmarking Full-Duplex Voice Agents for Computer Use},
+  author        = {Pan, Jingduo and Yang, Kaidi and Wang, Junfang and Song, Xinxin and
+                   Shi, Yinan and Wang, Xiangyu and Jueluo, Yawei and Cheng, Yuxiao and Yang, Zhao},
+  year          = {2026},
+  eprint        = {2612.32416},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.AI},
+  url           = {https://arxiv.org/abs/2612.32416}
 }
 ```
 
