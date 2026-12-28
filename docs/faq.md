@@ -18,6 +18,10 @@ Even then some differences remain:
 
 If the comparison matters, run the paper's system yourself, under the same conditions as yours.
 
+## Can I compare Skydive with the systems in the main results table?
+
+No. [Section 5 of the paper](https://arxiv.org/pdf/2612.32416#page=11) evaluated Skydive through its own interface on a subset of the English items. The study used screen recordings, input events and application state because Skydive did not expose tool calls. It also omitted reminders. These differences make the scores unsuitable for direct comparison. The dataset lists them separately in `results/skydive.csv`.
+
 ## Does the scorer reproduce the paper's tables?
 
 For the Web suite, yes as far as it can be checked: on 9,239 of the paper's 9,262 Web rows, every task verdict equals the paper's. For macOS, some rows of the paper rest on the conclusion of a person about a single trial, or on evidence that is not archived. There the public rules can give a lower value, by up to 2.2 points of task success. [How results relate to the paper's tables](scoring.md#how-results-relate-to-the-papers-tables) has the numbers.
@@ -66,7 +70,7 @@ No. The dataset license forbids both.
 
 ## Can I evaluate my own agent, not only a model?
 
-Yes, if your agent accepts realtime speech and can use the benchmark's tools through a [supported protocol](models.md#realtime-speech-interface). Version 1.0.0 does not support agents that control the computer through their own tools.
+Yes, if your agent accepts realtime speech and can use the benchmark's tools through a [supported protocol](models.md#realtime-speech-interface). Support for agents that control the computer through their own tools is on the [roadmap](roadmap.md).
 
 ## Cascade scored higher than audio input. Is hearing the audio worse?
 

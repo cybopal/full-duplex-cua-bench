@@ -8,6 +8,7 @@ This page goes from an empty Linux host to a scored run. The short version is in
 - Your user may run `docker version` without `sudo`.
 - About 45 GB of free disk space: 1.2 GB for the dataset, 9 GB for the environment package, 35 GB for Docker.
 - Memory: about 11 GB for all applications at once. This is an estimate, not a measurement; the quickstart uses ten of the fifteen applications.
+- Network access to Hugging Face and your model endpoint. The first deployment of [Travel](environments/web.md#travel) also needs access to `codeload.github.com`.
 - Git and [uv](https://docs.astral.sh/uv/getting-started/installation/). uv installs Python 3.12 if needed.
 
 A browser is not needed on the host. The benchmark runs its own in a container.
@@ -117,6 +118,28 @@ Trials: 10 completed, 0 without a result, 0 skipped, 0 not started
 The word in brackets says how the trial ended. It is not a verdict: `completed (timeout)` is a valid trial that ran out of time. The [end reasons](running.md#how-a-trial-can-end) are listed on the running page.
 
 The run is then scored and the report is printed. Print it again with `uv run duplexcua report`. Without a run directory, `score` and `report` use the newest run started from the current directory without `--out`.
+
+Here is an example with illustrative numbers. `SUBSET` means you ran only part of the suite. In this example, all ten trials finished, but one verdict still needs a judge.
+
+```text
+DuplexCUA-Bench report for runs/web-my-realtime-model-en-20270101-120000
+  suite web, language en, human voice; system my-realtime-model (openai_realtime, model your-model-id)
+  10 items planned: 10 with a result, 0 with failed attempts only, 0 not run
+  used: 1130 s connected (all attempts)
+  SUBSET: 10 of 421 items in this suite and language.
+
+INCOMPLETE - these are not benchmark results. What can be said so far:
+  Task success              40.0%
+  Action adjustment        open
+  Responsiveness            33.3% to 66.7%
+  Interaction selectivity  open
+  Autonomy                 open
+...
+Status: incomplete
+  - 1 of 10 scored items waits for the judge: which action was the first response to the new request (1 item).
+```
+
+The quickstart checks your setup. Even after judging, action adjustment and interaction selectivity show `n/a` because these ten items lack the coverage those metrics require. Use the [full suite](#run-a-full-suite) to compare systems.
 
 ## 7. Score with a judge
 
