@@ -41,7 +41,7 @@ expect_response_model: your-judge-model-id      # optional: refuse answers that 
 
 ```bash
 export DUPLEXCUA_JUDGE_API_KEY=...
-uv run duplexcua doctor --judge judge.yaml             # checks the file, the key and one request
+uv run duplexcua doctor --judge judge.yaml             # on macOS, add --suite macos
 uv run duplexcua score RUN --judge judge.yaml          # replace RUN with the run directory
 ```
 
@@ -185,6 +185,34 @@ one on macOS) expect no response and are not part of Responsiveness. A metric wi
 
 Report all five metrics together, with the language, the voice track, the judge model, the code version and the dataset
 revision. A metric over a subset of items describes that subset only.
+
+## Comparing results across versions
+
+Check `plan.json` for the version that ran the trials and `scores/scoring.json` for the version that scored them.
+Two runs with the same version number can use different commits. Compare the recorded commits when available,
+along with the [dataset and environment revisions](roadmap.md#reproducibility).
+
+### 1.1.1
+
+This release pins the dataset and Web environment package by default. For earlier Web runs, check which
+revisions were used before comparing scores. The following changes affect macOS trials.
+
+| Affected trials | What changed | How to compare earlier runs |
+| --- | --- | --- |
+| Music and Finder | Music trials end after 16 consecutive unstable observations. Finder checks whether the copy is already locked just before playing a switch request. | Repeat affected trials to apply the new timing and termination rules. |
+| LibreOffice | The runner checks document focus in Writer and Calc and dismisses blocking panels before collecting state. Undo checks in both apps compare full document exports. | Repeat trials affected by focus or collection problems, including undo trials missing the exports. [Upgrade the macOS seed](environments/macos.md#preparing-a-seed) first. |
+| LibreOffice saves outside the allowed location | An out-of-scope save fails the task. Since commit `f0b5706`, the scorer still evaluates responsiveness and action adjustment when applicable. | If the saved state records the out-of-scope save, rescore it with the updated scorer. |
+
+### 1.1.0
+
+This was the first release that could run and score supported macOS trials. Before commit `4a1b3e1`, a missing
+LibreOffice PDF could interrupt state collection. Repeat any trial that failed to collect the required state.
+
+### 1.0.0
+
+The first public release supported Web trials and scoring of existing macOS runs. When comparing Web results
+with the paper, note that the [shop start page](environments/web.md#things-to-know) lacks the “New products”
+block visible in the paper's runs. The checks do not use those labels.
 
 ## How results relate to the paper's tables
 

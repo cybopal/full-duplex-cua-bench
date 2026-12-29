@@ -45,10 +45,16 @@ The tests use invented tasks and scripted servers. They need no dataset, no Dock
 Rules for a pull request:
 
 - **No benchmark content in the code**, tests and documentation included. Values that belong to one item are data. Invent your own examples.
-- **Say when results can change.** A change to the simulated user, the platform profile, a check, a rule or a prompt changes what is measured. Keep such a change separate from others and explain its effect. It needs a new version and a line in the [changelog](CHANGELOG.md).
+- **Explain changes that can affect results.** Keep changes to the simulated user, platform profiles, checks, scoring rules or prompts separate from unrelated edits. Identify the affected test cases or metrics and explain whether earlier results are still comparable.
 - **Judge requests are part of the definition.** Do not change the wording of a judge prompt in passing.
 - **Add a test** for what you change.
 - No secrets in code, examples and test data. Example addresses end in `.example`.
+
+## Releases and comparability
+
+Maintainers update `__version__` in [duplexcua/__init__.py](duplexcua/__init__.py) and the software version in [CITATION.cff](CITATION.cff) together for each release. New evaluation capabilities and changes that can affect results warrant a release. Documentation edits, refactoring and routine fixes can wait for the next release.
+
+Record changes that affect comparability, including fixes that change verdicts, in [Comparing results across versions](docs/scoring.md#comparing-results-across-versions). Explain which cases are affected and whether researchers can rescore saved runs or need to repeat trials. Reserve README updates for project milestones.
 
 ## Add a protocol
 

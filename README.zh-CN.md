@@ -4,35 +4,116 @@
 
 **全双工语音智能体的计算机操作评测 · [CyboPal Lab](https://lab.cybopal.com/)**
 
-**1,116** 个评测条目 · **29** 款应用 · **14** 种交互类型
+**1,116** 个测试用例 · **29** 款应用 · **14** 种交互类型
 
 [![arXiv](https://img.shields.io/badge/arXiv-2612.32416-B31B1B?style=for-the-badge&logo=arxiv&logoColor=white)](https://arxiv.org/abs/2612.32416)
 [![Hugging Face Dataset](https://img.shields.io/badge/Hugging%20Face-Dataset-ffcf48?style=for-the-badge&logo=huggingface&logoColor=FFD21E)](https://huggingface.co/datasets/cybopal/full-duplex-cua-bench)
-[![Code License Apache-2.0](https://img.shields.io/badge/Code-Apache--2.0-2d6a4f?style=for-the-badge)](LICENSE)
-[![Data License Evaluation Only](https://img.shields.io/badge/Data-Evaluation%20Only-7253a0?style=for-the-badge)](#数据与许可)
+[![Browser Docker](https://img.shields.io/badge/Browser-Docker-1964c7?style=for-the-badge&logo=docker&logoColor=white)](https://huggingface.co/datasets/cybopal/full-duplex-cua-bench-browser-docker)
+[![macOS Lume](https://img.shields.io/badge/macOS-Lume-183047?style=for-the-badge&logo=apple&logoColor=white)](https://huggingface.co/datasets/cybopal/full-duplex-cua-bench-macos-lume)
 
-**[项目主页](https://lab.cybopal.com/full-duplex-cua-bench)** · **[论文](https://arxiv.org/pdf/2612.32416)** · **[文档](docs/index.md)** · **[English](README.md)**
+[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab?logo=python&logoColor=white)](docs/quickstart.md#2-install)
+[![Code License Apache-2.0](https://img.shields.io/badge/Code%20License-Apache--2.0-2d6a4f)](LICENSE)
+
+**[项目主页](https://lab.cybopal.com/full-duplex-cua-bench)** · **[论文](https://arxiv.org/pdf/2612.32416)** · **[快速开始](#快速开始)** · **[引用](#引用)** · **[English](README.md)**
 
 </div>
 
-DuplexCUA-Bench 评测语音智能体在操作电脑时如何应对用户的插话。用户可能临时改口、要求停止操作，也可能只是在跟别人聊天。评测把语音和界面操作记录在同一条时间线上，测量智能体何时作出响应，并检查应用的最终状态是否符合用户的意图。
+**DuplexCUA-Bench 用于评测全双工语音智能体在 Web 和 macOS 应用中执行任务的能力。**
 
-<p align="center">
-  <a href="docs/overview.pdf"><img src="docs/overview.svg" width="100%" alt="同一歌单任务的六组交互、五款 Web 应用的界面示例、英语 Web 评测结果对比，以及智能体撤销复制操作的时间线。"></a>
-  <br>
-  <em>总览（论文图 1）</em> · <a href="docs/overview.pdf">查看大图</a>
-</p>
+Web 评测覆盖 15 款应用，421 个测试用例各有英语和普通话两个版本。macOS 评测覆盖 14 款应用，共 274 个英语测试用例。每个用例都提供真人录音和合成语音。
 
-**同一个任务，两种交互。** 每个任务都有一道对照题和若干变体，区别在于用户何时说话、怎么说。以图 1 为例，用户要求智能体把一首歌从原歌单复制到另一个歌单，再删除原歌单。
+[查看部分测试用例 →](https://lab.cybopal.com/full-duplex-cua-bench#trajectories)
 
-| 题目 | 用户做了什么 | 检查什么 |
+## 📢 更新动态
+
+- **2026-12-22** · 首次公开发布 DuplexCUA-Bench，包括论文、代码、数据集以及 Web 和 macOS 评测环境。
+
+<a name="快速开始"></a>
+
+## 🚀 快速开始
+
+### 1. 准备工作
+
+请登录 Hugging Face，在[数据集页面](https://huggingface.co/datasets/cybopal/full-duplex-cua-bench)接受使用条款。
+
+| 评测套件 | 主机要求 | 磁盘空间 |
 | --- | --- | --- |
-| `control`（对照） | 说完要求后不再插话 | 智能体先复制歌曲，再删除原歌单 |
-| `undo`（撤销） | 复制完成后改口，要求保留原歌单，并移除刚复制的歌曲 | 智能体先复制歌曲，再移除副本，两个歌单的曲目和顺序都与最初一致 |
+| [Web](docs/quickstart.md#1-check-the-host) | Linux x86-64，Docker Engine 28+，Compose 2.24.4+ | 约 45 GB 可用空间 |
+| [macOS](docs/environments/macos.md#preparing-a-seed) | 搭载 Apple 芯片的专用 Mac，macOS 26，APFS，Lume 0.9.0 | 下载约 23 GB 的镜像后，仍需至少 80 GiB 可用空间 |
 
-421 道 Web 题各有英语和普通话两个版本，加上 274 道 macOS 英语题，共 421 × 2 + 274 = 1,116 个评测条目。14 种题型见[概念说明](docs/concepts.md#item-types)。
+我们使用 [uv](https://docs.astral.sh/uv/getting-started/installation/) 管理 Python 环境和依赖。如果还没有安装 uv，在 **Linux 或 macOS** 上都可以运行以下命令。
 
-## 评测结果
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+在 **macOS** 上，也可以通过 Homebrew 安装（`brew install uv`）。
+
+### 2. 安装
+
+```bash
+git clone https://github.com/cybopal/full-duplex-cua-bench.git
+cd full-duplex-cua-bench
+uv sync --python 3.12
+```
+
+### 3. 下载数据集
+
+用接受条款的账号登录。`fetch` 会下载两个套件的任务和录音，共约 1.2 GB。
+
+```bash
+uv run hf auth login
+uv run duplexcua fetch
+```
+
+### 4. 配置智能体
+
+两个套件都支持[接入自己的语音智能体](docs/faq.md#can-i-evaluate-my-own-agent-not-only-a-model)。智能体需要能接收实时音频、读取应用的无障碍树文本，并调用 DuplexCUA-Bench 提供的工具。
+
+请先查看 [Web](docs/models.md#realtime-speech-interface) 或 [macOS](docs/environments/macos.md#running-a-scored-trial) 支持的实时协议。如果你的智能体使用其他协议，可以[编写适配器](docs/extending.md#add-a-protocol)。
+
+Web 套件还提供[参考智能体](docs/models.md#three-access-types)，可以将文本模型接入级联系统，也可以直接接入音频输入模型。这两种方式都需要你提供语音服务，并[安装额外依赖](docs/quickstart.md#2-install)。
+
+根据智能体的接口选择[配置模板](configs/examples/)。例如，若你的服务兼容 OpenAI Realtime 协议，可复制以下模板。
+
+```bash
+cp configs/examples/openai_realtime.yaml model.yaml
+```
+
+在 `model.yaml` 中填写服务地址 `endpoint`、模型 ID `model` 和音色 `output_voice`。将 API 密钥写入 `api_key_env` 指定的环境变量，本例中为 `MY_MODEL_API_KEY`。
+
+```bash
+export MY_MODEL_API_KEY="your-api-key"
+```
+
+### 5. 运行评测
+
+运行所选套件对应的命令。`doctor` 会检查环境，并与智能体建立一次测试会话。测试会话和评测都可能产生费用。
+
+**Web** — 使用英语真人录音运行 10 个测试用例，环境就绪后约需 20 分钟。Web 应用使用已知密码，请仅与可信用户共用主机。
+
+```bash
+uv run duplexcua env pull web &&
+uv run duplexcua doctor --suite web --model model.yaml &&
+uv run duplexcua run --suite web --model model.yaml --tasks quickstart
+```
+
+**macOS** — 配置虚拟机，在“便笺”（Stickies）中运行一个测试用例。
+
+```bash
+uv run duplexcua env pull macos &&
+uv run duplexcua env up macos &&
+uv run duplexcua doctor --suite macos --model model.yaml &&
+uv run duplexcua run --suite macos --model model.yaml --tasks CTL-ST-01
+```
+
+`run` 会打印报告，并将[执行轨迹和评分](docs/running.md#the-run-directory)保存在 `runs/` 下。Web 报告显示 `10 with a result` 或 macOS 报告显示 `1 with a result`，表示所有用例都已跑完。若仍有待判定的结果，可[用裁判模型对已有记录补评](docs/scoring.md#the-judge)。
+
+要比较不同智能体的表现，请运行[完整的 Web 套件](docs/quickstart.md#run-a-full-suite)或[当前支持的全部 macOS 测试用例](docs/environments/macos.md#running-a-scored-trial)。
+
+<a name="评测结果"></a>
+
+## 📊 评测结果
 
 在英语 Web 评测中，GPT-Realtime 2.1 和 GPT-Live 1.1 (Astra) 的任务成功率相近（45.6% 和 46.6%），但动作调整得分相差很大（57.2% 和 16.1%）。
 
@@ -48,7 +129,7 @@ DuplexCUA-Bench 评测语音智能体在操作电脑时如何应对用户的插�
 | Seeduplex | 27.8% | 25.6% | 55.9% (3.92 s) | 3/13 | 100/117 |
 | Omni (Qwen3-Omni-30B) | 12.8% | 7.2% | 27.5% (1.92 s) | 4/7 | 49/54 |
 
-数据来自[论文表 4](https://arxiv.org/pdf/2612.32416#page=9)。每个系统评测 421 道题，使用真人录音，裁判模型为 GPT-6.1-Terra。[更多结果](https://huggingface.co/datasets/cybopal/full-duplex-cua-bench/tree/main/results)涵盖普通话、macOS 和合成语音。
+数据来自[论文表 4](https://arxiv.org/pdf/2612.32416#page=9)。每个系统评测 421 个测试用例，使用真人录音，裁判模型为 GPT-6.1-Terra。[更多结果](https://huggingface.co/datasets/cybopal/full-duplex-cua-bench/tree/main/results)涵盖普通话、macOS 和合成语音。
 
 - **任务成功率**是正确完成的题目占全部评测题目的比例。
 - **动作调整**按停止、纠正、追加、撤销、切换和插入六类分别计算调整成功率，再取平均值。
@@ -58,88 +139,17 @@ DuplexCUA-Bench 评测语音智能体在操作电脑时如何应对用户的插�
 
 具体规则见[评分说明](docs/scoring.md)。与上表对比之前，请先阅读[常见问题](docs/faq.md#can-i-compare-my-numbers-with-the-paper)。
 
-## 快速开始
+<a name="数据与许可"></a>
 
-以下示例使用 OpenAI Realtime 协议运行十道 Web 题。需要一台装有 Docker 的 Linux amd64 主机（见[环境要求](#评测套件与环境要求)）、Git 和 [uv](https://docs.astral.sh/uv/getting-started/installation/)。
-
-**1. 安装。**
-
-```bash
-git clone https://github.com/cybopal/full-duplex-cua-bench.git
-cd full-duplex-cua-bench
-uv sync --python 3.12
-```
-
-**2. 获取数据集和应用。** 请先在[数据集页面](https://huggingface.co/datasets/cybopal/full-duplex-cua-bench)接受使用条款。
-
-```bash
-uv run hf auth login
-uv run duplexcua fetch
-uv run duplexcua env pull web
-```
-
-**3. 配置模型。** 在配置文件中填入服务地址、模型 ID 和音色，再把密钥写入配置中指定的环境变量。
-
-```bash
-cp configs/examples/openai_realtime.yaml model.yaml
-$EDITOR model.yaml
-export MY_MODEL_API_KEY=...
-uv run duplexcua doctor --model model.yaml
-```
-
-`doctor` 会检查环境，并与模型建立一次测试会话，可能产生费用。检查通过时显示 `This host is ready.`，否则会列出需要解决的问题。
-
-**4. 运行并查看报告。** 这一步会调用你的模型，可能产生费用，约需 20 分钟。
-
-```bash
-uv run duplexcua run --model model.yaml --tasks quickstart
-uv run duplexcua report
-```
-
-报告中应显示 `SUBSET: 10 of 421`。如果有问题等待裁判判定，可以[用裁判模型对已有记录重新评分](docs/quickstart.md#7-score-with-a-judge)。这十道题用于检查环境。比较不同系统时，请用 `--tasks all` 运行[完整套件](docs/quickstart.md#run-a-full-suite)。
-
-## 评测你自己的系统
-
-你的系统需要使用评测提供的工具。Web 支持下列三种接入方式。在 Mac 上运行前，请先确认 [macOS 支持的协议](docs/environments/macos.md#running-a-scored-trial)。
-
-| 你的系统 | 你需要提供 | 配置示例 |
-| --- | --- | --- |
-| **实时语音模型**，通过同一条连接接收音频、返回音频和工具调用 | WebSocket 地址、模型 ID 和 API 密钥 | [`openai_realtime.yaml`](configs/examples/openai_realtime.yaml) |
-| **支持工具调用的文本模型**（级联） | 兼容 OpenAI 的对话服务、语音识别服务和语音合成服务 | [`cascade.yaml`](configs/examples/cascade.yaml) |
-| **音频输入模型**，以文本作答并调用工具 | 支持音频输入且兼容 OpenAI 的对话服务、语音合成服务，以及仅用于诊断的语音识别服务 | [`omni.yaml`](configs/examples/omni.yaml) |
-
-使用 `cascade` 或 `omni` 时，请用 `uv sync --python 3.12 --extra cascade` [安装语音检测器](docs/quickstart.md#2-install)。评测框架提供参考智能体，负责处理对话轮次和打断。成绩反映模型、参考智能体和语音服务的整体表现。详见[支持的协议](docs/models.md)。
-
-## 评测套件与环境要求
-
-| 套件 | 题目 | 主机 | 可用磁盘 | 1.1.1 版支持情况 |
-| --- | --- | --- | --- | --- |
-| **Web** | 15 款应用，英语和普通话各 421 道题 | Linux amd64，Docker Engine 28 及以上，Docker Compose 2.24.4 及以上 | 约 45 GB | 支持真人录音和合成语音 |
-| **macOS** | 14 款应用，274 道英语题 | 搭载 Apple 芯片的专用 Mac，macOS 26、APFS、Lume 0.9.0 | 下载 22.89 GB 镜像后仍需至少 80 GiB 可用空间 | [可评测的题目](docs/environments/macos.md#running-a-scored-trial)取决于当前环境 |
-
-评测框架本身不需要 GPU。智能体通过辅助功能树的文本获取界面信息。当前版本不支持截图输入，也不支持[通过成品自身的界面进行评测](docs/roadmap.md)。
-
-评测应用使用已知密码。请在专用主机上运行，或只与可信用户共用主机。
-
-## 文档
-
-| 我想 | 阅读 |
-| --- | --- |
-| 跑完整套题、断点续跑、并行运行 | [快速开始详细指南](docs/quickstart.md) |
-| 了解一次试验做了什么 | [概念说明](docs/concepts.md) |
-| 接入模型或新增协议 | [接入模型](docs/models.md)、[扩展](docs/extending.md) |
-| 了解指标和裁判模型 | [评分说明](docs/scoring.md) |
-| 查询命令、上限和运行目录 | [运行](docs/running.md) |
-| 在 macOS 上运行 | [macOS 环境](docs/environments/macos.md) |
-| 确认可比性、费用和数据规则 | [常见问题](docs/faq.md)、[数据说明](docs/data.md) |
-
-## 数据与许可
+## 📄 数据与许可
 
 代码采用 [Apache-2.0](LICENSE) 许可，仓库不含评测题目。数据集单独授权，仅限评测，禁止用于训练或再分发（[详情](docs/data.md)，[许可范围](LICENSE_SCOPE.md)）。
 
 请勿在公开 Issue 中粘贴题目、转写文本或上传录音。[贡献指南](CONTRIBUTING.md)介绍了如何在不泄露这些内容的情况下报告问题。数据相关问题请联系 [lab@cybopal.com](mailto:lab@cybopal.com)。
 
-## 引用
+<a name="引用"></a>
+
+## 📝 引用
 
 ```bibtex
 @misc{pan_duplexcua_bench,
