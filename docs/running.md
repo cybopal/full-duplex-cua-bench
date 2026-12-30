@@ -6,7 +6,7 @@ Run commands from the repository root after [installation](../README.md#quicksta
 
 | Task | Command |
 | --- | --- |
-| Download and verify the dataset | `duplexcua fetch [--revision REV] [--suite web]` |
+| Download and verify the dataset | `duplexcua fetch [--revision REV] [--suite web\|macos]` |
 | Use a dataset directory you already have | `duplexcua fetch --from DIR` |
 | List items, show one | `duplexcua tasks list [--suite S] [--lang L] [--tasks SPEC]`, `duplexcua tasks show ITEM` |
 | Get, start, inspect, reset and remove the applications | `duplexcua env pull web`, `env up web`, `env status web`, `env reset web`, `env down web` |

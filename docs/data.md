@@ -12,6 +12,7 @@ The task definitions, expected values and recordings are distributed separately 
 uv run duplexcua fetch                        # pinned dataset revision
 uv run duplexcua fetch --revision REV         # a tag or commit, for results you want to repeat
 uv run duplexcua fetch --suite web            # without the macOS items and speech, about 0.4 GB less
+uv run duplexcua fetch --suite macos          # the macOS items and speech only, about 0.4 GB
 ```
 
 The files go to `DUPLEXCUA_DATA`, by default `~/.cache/duplexcua/data`. Set the variable, or pass `--data DIR`, to use another place. The dataset is about 1.2 GB.

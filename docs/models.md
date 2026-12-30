@@ -138,7 +138,7 @@ The judge can use a relay in the same way, because it only needs OpenAI-compatib
 
 Connections to the model follow the proxy setting of the host: the `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` environment variables, and without them the system proxy of macOS or Windows. So do the dataset download and the judge. Loopback addresses are never proxied, so a model server on the same host is reached directly.
 
-The proxy must be an HTTP proxy. If the setting names a SOCKS proxy, the connection is refused with a message that says so; export `HTTPS_PROXY` with the proxy's `http://` address. This applies to the realtime protocols. The speech and chat servers of `cascade` and `omni` are reached directly.
+The proxy must be an HTTP proxy. If the setting names a SOCKS proxy, the connection is refused with a message that says so; export `HTTPS_PROXY` with the proxy's `http://` address. A SOCKS address in `ALL_PROXY` has the same effect on the dataset download: `hf auth login` and `fetch` stop with `Using SOCKS proxy, but the 'socksio' package is not installed`. Unset `ALL_PROXY` and export `HTTPS_PROXY`. This applies to the realtime protocols. The speech and chat servers of `cascade` and `omni` are reached directly.
 
 ## Cascade and audio-input models
 
