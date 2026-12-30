@@ -73,7 +73,7 @@ uv run duplexcua fetch
 | 你已有的系统 | 需要做的事 | 模板 |
 | --- | --- | --- |
 | 托管的实时语音 API（OpenAI、Gemini、Qwen、Grok、Seeduplex） | 填写模型 ID 和密钥 | [对应服务商](docs/models.md#realtime-protocols)的模板 |
-| 自己的语音模型或智能体 | 按 [OpenAI Realtime 格式](docs/protocols/openai_realtime.md)提供服务 | `openai_realtime.yaml` |
+| 自己的语音模型或智能体 | 按 [OpenAI Realtime 格式](docs/realtime_server.md)提供服务 | `openai_realtime.yaml` |
 | 支持工具调用的文本模型（仅限 Web） | 编写提供语音识别和语音合成的[语音服务](docs/protocols/cascade.md#speech-servers) | `cascade.yaml` |
 | 支持工具调用的音频输入模型（仅限 Web） | 编写同样的语音服务 | `omni.yaml` |
 

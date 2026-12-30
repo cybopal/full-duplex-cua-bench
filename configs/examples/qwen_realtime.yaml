@@ -1,5 +1,4 @@
-# Qwen-Omni Realtime on a DashScope workspace, or a server that speaks the same protocol
-# (docs/protocols/qwen.md).
+# Qwen-Omni Realtime on a DashScope workspace, or a server that speaks the same protocol.
 name: my-qwen-realtime
 protocol: qwen_realtime
 model: your-model-id

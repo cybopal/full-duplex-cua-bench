@@ -58,7 +58,7 @@ Record changes that affect comparability, including fixes that change verdicts, 
 
 ## Add a protocol
 
-This is the most useful contribution. [Extending](docs/extending.md#add-a-protocol) describes the interface. A pull request should contain the adapter, an example profile, a page under `docs/protocols/` and a test against a scripted server. Tell us which service or server you tried it with, and on which items.
+This is the most useful contribution. [Extending](docs/extending.md#add-a-protocol) describes the interface. A pull request should contain the adapter, an example profile with commented fields and a test against a scripted server. Tell us which service or server you tried it with, and on which items.
 
 For larger plans, such as a new platform, please open an issue first.
 

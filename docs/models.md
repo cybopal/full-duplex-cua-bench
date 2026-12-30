@@ -21,11 +21,11 @@ Version 1.1.1 does not support agents that need screenshots, agents that control
 | You have | Protocol | What you need to do | Suites |
 | --- | --- | --- | --- |
 | A hosted realtime API | The provider's, from the [table below](#realtime-protocols) | Set the model ID and the key | Web, macOS |
-| Your own speech model or agent | `openai_realtime` | Serve it in the [OpenAI Realtime format](protocols/openai_realtime.md) | Web, macOS |
+| Your own speech model or agent | `openai_realtime` | Serve it in the [OpenAI Realtime format](realtime_server.md) | Web, macOS |
 | A text model with tool calling | [`cascade`](#cascade-and-audio-input-models) | Write a [speech server](protocols/cascade.md#speech-servers) for recognition and synthesis | Web |
 | An audio-input model with tool calling | [`omni`](#cascade-and-audio-input-models) | Write the same speech server | Web |
 
-`uv run duplexcua doctor --protocols` lists the protocols of your installation. Each has a template, `configs/examples/<protocol>.yaml`, and a page that says what a server must implement.
+`uv run duplexcua doctor --protocols` lists the protocols of your installation. Each has a template, `configs/examples/<protocol>.yaml`, whose comments name the fields to set.
 
 ### Realtime protocols
 
@@ -33,17 +33,19 @@ One connection takes the user's audio, returns the agent's audio and carries too
 
 | Protocol | Service | Default key variable | Suites |
 | --- | --- | --- | --- |
-| [`openai_realtime`](protocols/openai_realtime.md) | Any server with the OpenAI Realtime format; without `endpoint`, the official one | `DUPLEXCUA_MODEL_API_KEY`; without `endpoint`, `OPENAI_API_KEY` | Web, macOS |
-| [`delegating_realtime`](protocols/delegating_realtime.md) | GPT-Live: a realtime session whose voice model hands the work to a second, planning model | `OPENAI_API_KEY` | Web, macOS |
-| [`gemini_live`](protocols/gemini_live.md) | Gemini Live | `GEMINI_API_KEY` | Web, macOS |
-| [`grok`](protocols/grok.md) | Grok Voice | `XAI_API_KEY` | Web, macOS |
-| [`qwen_realtime`, `qwen_live`](protocols/qwen.md) | Qwen-Omni Realtime, Qwen-Audio Live | `DASHSCOPE_API_KEY` | Web, macOS |
-| [`seeduplex`](protocols/seeduplex.md) | Seeduplex | `SEED_SPEECH_API_KEY` | Web, macOS |
-| [`nemotron`](protocols/nemotron.md) | Self-hosted voice-chat servers of the Nemotron family | `DUPLEXCUA_MODEL_API_KEY` | Web |
+| [`openai_realtime`](realtime_server.md) | Any server with the OpenAI Realtime format; without `endpoint`, the official one | `DUPLEXCUA_MODEL_API_KEY`; without `endpoint`, `OPENAI_API_KEY` | Web, macOS |
+| `delegating_realtime` | GPT-Live: a realtime session whose voice model hands the work to a second, planning model | `OPENAI_API_KEY` | Web, macOS |
+| `gemini_live` | Gemini Live | `GEMINI_API_KEY` | Web, macOS |
+| `grok` | Grok Voice | `XAI_API_KEY` | Web, macOS |
+| `qwen_realtime`, `qwen_live` | Qwen-Omni Realtime, Qwen-Audio Live | `DASHSCOPE_API_KEY` | Web, macOS |
+| `seeduplex` | Seeduplex | `SEED_SPEECH_API_KEY` | Web, macOS |
+| `nemotron` | Self-hosted voice-chat servers of the Nemotron family | `DUPLEXCUA_MODEL_API_KEY` | Web |
 
 Delegation is a property of one protocol, not an access type of its own: the planner is reached through the same session.
 
-To use OpenAI's own service with `openai_realtime`, delete `endpoint` and `output_voice` from the template and set `model` to `gpt-realtime-2.1`. Without an `endpoint`, the protocol accepts only models whose price is built in.
+To use OpenAI's own service with `openai_realtime`, set `endpoint` to `wss://api.openai.com/v1/realtime`, `model` to the model's ID and `api_key_env` to the variable with your OpenAI key. This works for any of OpenAI's realtime models. The cost of a trial is then unknown to the benchmark, so the [cost cap per item](running.md#limits-and-the-ledger) does not apply.
+
+For `gpt-realtime-2.1`, the model of the paper, the price is built in: leave out `endpoint` and `output_voice`, and the cost is tracked and the cap applies as in the paper's runs. Other model IDs are refused without an `endpoint`.
 
 A compatible `openai_realtime` server always needs a key variable. If your server checks no key, export any non-empty value.
 
@@ -67,7 +69,7 @@ auth_header: Authorization        # optional: the header that carries the key (t
 auth_format: "Bearer {key}"       # optional: its value, with {key} where the key goes
 headers:                          # optional: further request headers
   X-Project: demo
-output_voice: default             # any further field is an option of the protocol
+output_voice: marin               # any further field is an option of the protocol
 ```
 
 - Every field except `name` and `item_cost_cap_usd` is checked by the protocol. An unknown field is an error, and the message names the fields the protocol accepts.
@@ -100,6 +102,12 @@ FAIL     model endpoint  the server refused the credentials (authentication, per
 If the check fails, its message says how far it got: no connection at all (address, network or proxy), an HTTP status from the server (address, model ID or key), or refused credentials (key, permission, balance or spending limit).
 
 A passing check shows that the session can be set up. It does not exercise a tool call. For `cascade` and `omni` it asks the speech server for its description and the chat server for its model list; it sends no chat request and no audio. Run one item to test the whole path.
+
+## Gemini Live: context and cost
+
+The Gemini Live protocol has no message that deletes or replaces an earlier turn, so every tool result, with its page state, stays in the context. With `openai_realtime` and `grok` only the newest page state is kept. In long trials the context reaches the model's limit; the service then drops the oldest content without a notice, and the user's first spoken request can be among it. macOS trials are the more exposed, because their page states are larger. The benchmark does not work around it: the behaviour is the service's own, and the published results include it.
+
+The growth also sets the cost. Every model turn is billed for the whole context it reads, and a trial has tens of turns, so one trial can use several million input tokens although it lasts two minutes. In five macOS trials run for this version, a trial used between one and eight million input tokens. Run a few items and read your provider's usage before you start a full suite.
 
 ## Through an API relay
 
@@ -166,7 +174,7 @@ In a report, name all parts: the chat model, the recognizer, the synthesizer and
 
 ## An agent with its own planner
 
-Put a server in front of your agent that speaks a supported protocol, usually the [OpenAI Realtime format](protocols/openai_realtime.md). The benchmark then sees one realtime session, and what happens behind it is yours. Three things to know:
+Put a server in front of your agent that speaks a supported protocol, usually the [OpenAI Realtime format](realtime_server.md). The benchmark then sees one realtime session, and what happens behind it is yours. Three things to know:
 
 - **Every computer action must be a benchmark tool call.** The agent may plan in its own terms, but each click, entry or navigation has to be issued as one of the supplied tools. The trial ends when the agent calls `finish_task` or the runner ends it.
 - **Do not go quiet after a finished response.** If a response ends without a tool call and the agent then stays silent for 3 seconds, the simulated user speaks a [reminder](concepts.md#reminders). That costs autonomy, and the third such turn in a row ends the trial. Keep the response open while the planner works, or end it with a tool call.
@@ -186,6 +194,8 @@ Put a server in front of your agent that speaks a supported protocol, usually th
 | `nemotron` | `endpoint` (required) |
 
 `api_key_env`, `auth_header`, `auth_format` and `headers` work with every protocol that sends a key.
+
+Leave out `page` and the options of `delegating_realtime` after `output_voice` to evaluate as in the paper. `page` moves the first page text between a user message and the instructions; the others tune how the front model's transcript is split into turns.
 
 ## Your protocol is not in the list
 

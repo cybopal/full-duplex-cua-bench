@@ -76,9 +76,8 @@ Then:
 
 1. Put the module next to the other adapters and add it to the `_BUILTIN` table in `duplexcua/agents/registry.py`. The table needs the three names above: `PROTOCOL`, `create`, `validate_profile`.
 2. Add `configs/examples/my_protocol.yaml`. A test loads the example of every registered protocol.
-3. Add `docs/protocols/my_protocol.md`: what a server must send and accept.
-4. Test against a scripted server. `tests/runtime/` has one such test per protocol.
-5. Check the connection with `uv run duplexcua doctor --model my_model.yaml`, then try a few items.
+3. Test against a scripted server. `tests/runtime/` has one such test per protocol.
+4. Check the connection with `uv run duplexcua doctor --model my_model.yaml`, then try a few items.
 
 ### One adapter, two platforms
 

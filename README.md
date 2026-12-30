@@ -73,7 +73,7 @@ The agent is the model or system you evaluate. It must take streaming audio, rep
 | You have | What you need to do | Template |
 | --- | --- | --- |
 | A hosted realtime API (OpenAI, Gemini, Qwen, Grok, Seeduplex) | Set the model ID and key | The [provider's](docs/models.md#realtime-protocols) |
-| Your own speech model or agent | Serve it in the [OpenAI Realtime format](docs/protocols/openai_realtime.md) | `openai_realtime.yaml` |
+| Your own speech model or agent | Serve it in the [OpenAI Realtime format](docs/realtime_server.md) | `openai_realtime.yaml` |
 | A text model with tool calling (Web only) | Write a [speech server](docs/protocols/cascade.md#speech-servers) for recognition and synthesis | `cascade.yaml` |
 | An audio-input model with tool calling (Web only) | Write the same speech server | `omni.yaml` |
 

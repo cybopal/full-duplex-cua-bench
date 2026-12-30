@@ -1,4 +1,4 @@
-# A self-hosted voice-chat server of the Nemotron family (docs/protocols/nemotron.md).
+# A self-hosted voice-chat server of the Nemotron family.
 name: my-voicechat
 protocol: nemotron
 model: your-model-id

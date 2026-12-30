@@ -1,4 +1,4 @@
-# Grok Voice (docs/protocols/grok.md).
+# Grok Voice.
 name: my-grok-voice
 protocol: grok
 model: your-model-id

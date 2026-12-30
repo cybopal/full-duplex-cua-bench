@@ -261,8 +261,8 @@ def _doctor(a: argparse.Namespace) -> int:
         from duplexcua.agents import registry
 
         print("\n".join(registry.protocols()))
-        print("\nEach protocol has an example profile configs/examples/<protocol>.yaml and a page under "
-              "docs/protocols/ that names its fields.")
+        print("\nEach protocol has an example profile, configs/examples/<protocol>.yaml. "
+              "docs/models.md says which one fits your model.")
         return 0
     checks = doctor.doctor(a.suite, model=a.model, data=a.data, revision=a.revision, env_root=a.env_dir,
                            probe=not a.no_probe, judge=a.judge, base_port=a.base_port, subnet=a.subnet)

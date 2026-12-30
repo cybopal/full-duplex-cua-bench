@@ -1,4 +1,4 @@
-# Gemini Live (docs/protocols/gemini_live.md).
+# Gemini Live.
 name: my-gemini-live
 protocol: gemini_live
 model: your-model-id

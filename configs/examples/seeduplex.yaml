@@ -1,4 +1,4 @@
-# Seeduplex full-duplex dialogue (docs/protocols/seeduplex.md).
+# Seeduplex full-duplex dialogue.
 name: my-seeduplex
 protocol: seeduplex
 model: your-model-version

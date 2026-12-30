@@ -79,7 +79,9 @@ def validate_profile(profile: Mapping[str, Any]) -> None:
     if "endpoint" in profile:
         check_endpoint(profile["endpoint"])
     elif profile["model"] not in PRICES:
-        raise ValueError("supply the full wss endpoint for a compatible realtime model")
+        raise ValueError(f"supply the full wss endpoint for this model: without one, only {', '.join(PRICES)} is "
+                         "accepted, because its price is built in (for another OpenAI model, set endpoint to "
+                         "wss://api.openai.com/v1/realtime)")
 
 
 def check_endpoint(endpoint: str) -> None:

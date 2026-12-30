@@ -1,5 +1,4 @@
-# A realtime front model that speaks with the user and delegates the task to a planner model
-# (docs/protocols/delegating_realtime.md).
+# A realtime front model that speaks with the user and delegates the task to a planner model.
 name: my-delegating-model
 protocol: delegating_realtime
 model: your-front-model-id

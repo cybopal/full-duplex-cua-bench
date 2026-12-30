@@ -40,7 +40,7 @@ GPT-6.1-Terra if you want to be close to the paper. Otherwise any capable model 
 
 ## What does a run cost?
 
-A full Web run in one language has 421 items. Budget for about one to four minutes of audio in each direction per session, plus page texts of up to 40,000 characters after each action. [Retries](running.md#attempts) and judge requests can add to the cost. Try the ten quickstart items first and look at the usage your provider reports. Protocols that keep every page in the context cost far more per item than the audio suggests; see [Gemini Live](protocols/gemini_live.md#tool-calls).
+A full Web run in one language has 421 items. Budget for about one to four minutes of audio in each direction per session, plus page texts of up to 40,000 characters after each action. [Retries](running.md#attempts) and judge requests can add to the cost. Try the ten quickstart items first and look at the usage your provider reports. Protocols that keep every page in the context cost far more per item than the audio suggests; see [Gemini Live](models.md#gemini-live-context-and-cost).
 
 To limit the entire run, use [`--max-connection-seconds` or `--max-cost-usd`](running.md#limits-and-the-ledger) where supported. The progress lines and the report show what the run has used.
 

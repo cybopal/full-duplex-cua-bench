@@ -21,4 +21,4 @@ Reference:
 | --- | --- |
 | [Trace v1](trace.md) | The event timeline of a trial, field by field |
 | [Environment service interface](../env-images/web/ENV_API.md) | The versioned interface between `duplexcua` and the application images |
-| Protocols | [`openai_realtime`](protocols/openai_realtime.md), [`delegating_realtime`](protocols/delegating_realtime.md), [`gemini_live`](protocols/gemini_live.md), [`grok`](protocols/grok.md), [`nemotron`](protocols/nemotron.md), [`qwen_realtime` and `qwen_live`](protocols/qwen.md), [`seeduplex`](protocols/seeduplex.md), [`cascade`](protocols/cascade.md), [`omni`](protocols/omni.md) |
+| Server interfaces | For a server you write yourself: [the OpenAI Realtime format](realtime_server.md), [speech servers for `cascade`](protocols/cascade.md) and [`omni`](protocols/omni.md) |
