@@ -29,8 +29,8 @@ from urllib.parse import urlencode, urlsplit
 from ...api import (AgentEvent, AudioEnd, AudioFormat, AudioOut, ContentBlock, FrameLog, HeardAudio, ModelError,
                     Notice, Observation, OutputTranscript, PlaybackProbe, ProviderError, ResponseDone,
                     ResponseStarted, SessionClosed, SessionConfig, SessionError, SessionInfo, SessionRecord,
-                    SpeechStarted, SpeechStopped, ToolCall, ToolCallEvent, ToolDelivery, ToolResult, ToolSpec, Usage,
-                    text_of)
+                    SpeechStarted, SpeechStopped, ToolCall, ToolCallEvent, ToolDelivery, ToolResult, ToolSpec, TrialPolicy,
+                    Usage, text_of)
 from ..auth import PROFILE_FIELDS, auth_headers, key_variable, validate_auth
 from ..base import BaseSession
 from ..transport import ConnectError, RedirectRefused, WebSocketTransport
@@ -66,7 +66,7 @@ INFO = SessionInfo(
     protocol=PROTOCOL, audio_in=AudioFormat(SAMPLE_RATE, FRAME_MS), audio_out_rate=SAMPLE_RATE,
     turn_detection="server", interruption="truncate", continuation="explicit", output_items="server",
     output_end="item_done", speech_text="with_item", observation_edit="fold", initial_observation_channel="item",
-    usage_unit="tokens_usd")
+    usage_unit="tokens_usd", policy=TrialPolicy(queued_barge="local"))
 
 
 def validate_profile(profile: Mapping[str, Any]) -> None:

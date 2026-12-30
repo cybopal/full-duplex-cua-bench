@@ -328,10 +328,10 @@ class AcceptedThenPlayed:
     """A finish is a tool result. Only the next response, played in full, may end the trial."""
 
     def __init__(self, profile: TerminationProfile, ask: AskProfile, prompts: PromptSet, trace: TraceSink,
-                 policy: TrialPolicy, *, allow_empty: bool = False):
+                 policy: TrialPolicy):
         self.trace = trace
         self.window = AnswerWindow(ask, trace)
-        self.allow_empty = allow_empty
+        self.allow_empty = policy.empty_finish_reply
         self.grace_s = policy.finish_grace_s
         self.drain = policy.finish_drain
         self.grace_until: float | None = None

@@ -219,7 +219,7 @@ class _Trial:
         options = dict(clock=self.clock, trace=trace, library=self._library, link=self.link,
                        checks=checks, profile=profile.simulator, nudge_text=self.prompts.user_nudge,
                        hears_background=self.link.info.hears_background)
-        policies = policies_for(profile, self.link.info.protocol)
+        policies = policies_for(profile)
         self.sim = policies.simulator(card, **options)
         self.triggers = policies.trigger(checks, self._fire, lambda: self.observation_text)
         self.term = policies.termination(profile.termination, profile.ask, self.prompts, trace, self.policy)

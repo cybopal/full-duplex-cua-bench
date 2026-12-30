@@ -77,7 +77,7 @@ session.closed session.input_audio.muted session.input_audio.unmuted error
 INFO = SessionInfo(
     protocol=PROTOCOL, audio_in=AudioFormat(INPUT_RATE, FRAME_MS, MIN_GAP_MS), audio_out_rate=OUTPUT_RATE,
     turn_detection="transcript", interruption="local", continuation="auto", output_items="stream",
-    output_end="item_done", speech_text="at_end", observation_edit="none",
+    output_end="item_done", speech_text="at_end", input_timing="session", observation_edit="none",
     initial_observation_channel="instructions", usage_unit="seconds",
     policy=TrialPolicy(cancel_at_end=False, connection_budget=True, connection_budget_check="tick",
                        screenshots="hash_only", late_failure_overrides_outcome=True, rate_limit_stops_run=True,

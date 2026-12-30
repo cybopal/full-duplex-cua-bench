@@ -185,6 +185,13 @@ class TrialPolicy:
         For a protocol that cannot cancel (``cancel_at_end`` False): response ends and provider errors that
         arrive between the decision of the outcome and the end of the trial are still recorded. Nothing acts
         on them, except that a provider failure among them counts as a late failure.
+    ``queued_barge`` / ``queued_response_gate`` / ``empty_finish_reply``
+        Read only on a platform that queues the user's speech (``AudioProfile.track="queue"``).
+        ``queued_barge`` is what a barge-in does besides stopping playback: ``session`` follows
+        ``SessionInfo.interruption``, ``local`` sends nothing, ``cancel`` calls
+        :meth:`AgentSession.cancel_response`. ``queued_response_gate`` names the response gate to use in place
+        of the platform's. ``empty_finish_reply``: a completed reply without audio may acknowledge an accepted
+        completion.
     """
 
     cancel_at_end: bool = True
@@ -210,6 +217,9 @@ class TrialPolicy:
     connection_budget_check: Literal["response_done", "tick"] = "response_done"
     record_after_outcome: bool = False
     rate_limit_stops_run: bool = False
+    queued_barge: Literal["session", "local", "cancel"] = "session"
+    queued_response_gate: str | None = None
+    empty_finish_reply: bool = False
 
 
 @dataclass(frozen=True)
@@ -235,6 +245,12 @@ class SessionInfo:
     ``speech_text``
         ``with_item``: the transcript of an audio item arrives with it. ``at_end``: transcripts are attributed
         after playback.
+    ``input_timing``
+        For ``turn_detection="transcript"``: the clock of the positions in :class:`InputTranscript`, from which
+        a platform that needs proof of delivery matches a transcript to the user's speech. ``stream``:
+        ``start_ms`` / ``end_ms`` are positions in the input stream. ``session``: they count from the
+        ``session_updated`` :class:`ClockAnchor`. ``sent``: the events carry no positions; a turn spans the
+        audio sent between its first partial and its final transcript, less the recognition lag.
     ``observation_edit``
         ``fold``: the session can shorten older observations in the model's context
         (:class:`ObservationPolicy`). ``none``: it cannot.
@@ -249,6 +265,7 @@ class SessionInfo:
     output_items: Literal["server", "chunks", "per_response", "stream"] = "server"
     output_end: Literal["item_done", "response_done", "exhaustion"] = "item_done"
     speech_text: Literal["with_item", "at_end"] = "with_item"
+    input_timing: Literal["stream", "session", "sent"] | None = None
     observation_edit: Literal["fold", "none"] = "none"
     initial_observation_channel: Literal["item", "instructions", "none"] = "item"
     usage_unit: Literal["tokens_usd", "tokens", "seconds", "connection_seconds", "none"] = "none"

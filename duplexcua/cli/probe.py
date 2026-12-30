@@ -29,6 +29,11 @@ def failure_text(exc: BaseException) -> str:
         return "no answer in time"
     if isinstance(exc, ImportError):
         return f"a Python package this protocol needs is not installed ({exc.name})"
+    if isinstance(exc, SessionError) and exc.where == "connect":
+        if isinstance(status, int):
+            return f"the endpoint answered the connection request with HTTP {status} (address, model id or key)"
+        return ("no connection to the endpoint (address or network; a host that reaches the internet through a "
+                "proxy needs HTTPS_PROXY or a system proxy that is an HTTP proxy)")
     if isinstance(exc, SessionError):
         return f"the session could not be set up ({exc.kind} failure while trying to {exc.where})"
     if isinstance(exc, OSError):

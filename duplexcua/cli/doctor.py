@@ -365,7 +365,7 @@ def macos_checks(env_root: str | None) -> list[Check]:
         image.check_host(Path.home())
     except errors as exc:
         return [Check("host", FAIL, str(exc), "Use the dedicated Mac described in docs/environments/macos.md.")]
-    checks.append(Check("host", OK, "Apple silicon, macOS 26, APFS, Lume 0.9.0"))
+    checks.append(Check("host", OK, "Apple silicon, macOS 26 or later, APFS, Lume 0.9.0"))
     try:
         provider, digest = image.deployed(env_root)
     except errors as exc:

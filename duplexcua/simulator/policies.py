@@ -38,17 +38,13 @@ _REMINDERS = {"speak_turn_reply": _speak_turn, "idle_nudge": _idle_nudge}
 _TERMINATIONS = {"drain": WebTermination, "accepted_then_played": AcceptedThenPlayed}
 
 
-def policies_for(profile: PlatformProfile, protocol: str | None = None) -> Policies:
+def policies_for(profile: PlatformProfile) -> Policies:
     """Resolve all names before the environment is reset or a session connects."""
     try:
         trigger, validate = _TRIGGERS[profile.trigger.policy]
         simulator = {"timeline": UserSimulator,
                      "queue": partial(QueuedSimulator, suppress_after=profile.reminder.suppress_after)}[profile.audio.track]
         termination = _TERMINATIONS[profile.termination.finish]
-        if profile.termination.empty_finish_reply:
-            if termination is not AcceptedThenPlayed:
-                raise ValueError("empty finish replies require accepted_then_played")
-            termination = partial(termination, allow_empty=protocol in profile.termination.empty_finish_reply)
         return Policies(trigger, validate, _REMINDERS[profile.reminder.policy], termination, simulator)
     except KeyError as exc:
         raise ValueError(f"unknown trial policy {exc.args[0]!r}") from None

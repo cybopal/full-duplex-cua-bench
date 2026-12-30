@@ -15,18 +15,17 @@ from .agent import ObservationPolicy
 class AudioProfile:
     """``chunk_s``: audio the pump takes per step (None: one session frame). ``delivered_every_s``: longest
     time between two ``audio_delivered`` events. ``tick_s``: period of the trial's tick: simulated playback
-    advances, then the reminder and termination rules run. For queued playback, ``transcript_rules``
-    selects an input clock per protocol. A delta run uses stream time, an anchored span uses session
-    time, and a lagged span uses the sent sample count corrected for recognition latency."""
+    advances, then the reminder and termination rules run. ``track`` / ``pacing`` / ``delivery_rule``:
+    the user's speech is placed on a timeline and counts as delivered once sent, or is queued and counts as
+    delivered once the agent stack confirms it (by voice activity, or by input transcripts timed as
+    ``SessionInfo.input_timing`` says). ``response_gate`` is the platform's default; a session may name
+    another for queued speech (``TrialPolicy.queued_response_gate``)."""
 
     chunk_s: float | None = None
     delivered_every_s: float = 1.0
     tick_s: float = 0.01
     barge_mode: Literal["vad", "vad+track"] = "vad"
     response_gate: str = "idle"
-    response_gates: tuple[tuple[str, str], ...] = field(default=(), metadata={"omit_default": True})
-    transcript_rules: tuple[tuple[str, str], ...] = field(default=(), metadata={"omit_default": True})
-    barge_actions: tuple[tuple[str, str], ...] = field(default=(), metadata={"omit_default": True})
     provider_errors: Literal["session", "retry"] = field(default="session", metadata={"omit_default": True})
     track: Literal["timeline", "queue"] = field(default="timeline", metadata={"omit_default": True})
     pacing: Literal["absolute", "relative"] = field(default="absolute", metadata={"omit_default": True})
@@ -112,8 +111,6 @@ class TerminationProfile:
     retry_request_errors: bool = field(default=False, metadata={"omit_default": True})
     preserve_after_cleanup_error: bool = field(default=False, metadata={"omit_default": True})
     finish: str = field(default="drain", metadata={"omit_default": True})
-    # A completed reply with no audio can acknowledge an accepted finish on these protocols.
-    empty_finish_reply: tuple[str, ...] = field(default=(), metadata={"omit_default": True})
 
 
 @dataclass(frozen=True)

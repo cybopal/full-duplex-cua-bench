@@ -449,3 +449,26 @@ def test_a_runtime_describes_the_deployment_to_the_application_modules(tmp_path)
         ["ContainerWebEnvironment", "ContainerBrowser", "ContainerBrowserTools", "hash_only",
          {"runs": "container", "image": "sha256:1"}],
         ["WebEnvironment", "Browser", "BrowserTools", "hash_only", {"runs": "host", "executable": "/opt/chromium"}]]
+
+
+def test_macos_status_reports_the_archive_and_the_seed(tmp_path, monkeypatch):
+    from duplexcua.envs.macos import image
+
+    info = E.status("macos", env_root=str(tmp_path))
+    assert info["package"] is None and info["deployment"] is None
+    text = E.format_status(info)
+    assert "env pull macos" in text and "env up macos" in text
+
+    folder = tmp_path / "macos"
+    folder.mkdir()
+    (folder / "package.json").write_text(json.dumps({"archive": "/x/seed.aar", "sha256": "ab" * 32}))
+    (folder / "deployment.json").write_text(json.dumps({"seed": "duplexcua-seed-0123456789abcdef",
+                                                        "service_digest": "cd" * 32, "origin": {"archive": "ab"}}))
+    monkeypatch.setattr(image, "verified_deployment", lambda env_root=None: None)
+    text = E.format_status(E.status("macos", env_root=str(tmp_path)))
+    assert "duplexcua-seed-0123456789abcdef, ready" in text and "/x/seed.aar" in text
+
+    def broken(env_root=None):
+        raise ValueError("expected a cold stopped seed")
+    monkeypatch.setattr(image, "verified_deployment", broken)
+    assert "not usable: expected a cold stopped seed" in E.format_status(E.status("macos", env_root=str(tmp_path)))

@@ -240,8 +240,9 @@ def check_seed(folder):
 
 
 def check_host(home):
-    if platform.system() != "Darwin" or platform.machine() != "arm64" or platform.mac_ver()[0].split(".")[0] != "26":
-        raise ValueError("the macOS environment needs an Apple silicon Mac running macOS 26")
+    major = platform.mac_ver()[0].split(".")[0]
+    if platform.system() != "Darwin" or platform.machine() != "arm64" or not major.isdigit() or int(major) < 26:
+        raise ValueError("the macOS environment needs an Apple silicon Mac running macOS 26 or later")
     if run("lume", "--version").strip() != b"0.9.0":
         raise ValueError("expected Lume 0.9.0")
     volume = home.resolve()

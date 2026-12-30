@@ -166,6 +166,29 @@ def test_hub_errors_say_what_to_do(tmp_path, monkeypatch):
         H.HuggingFaceHub().download("org/name", "main", tmp_path)
     assert "accept the terms" in str(error.value) and "hf auth login" in str(error.value)
 
+    # a fine-grained token without the gated-repository permission: the files are refused, not unreachable
+    class Info:
+        sha = "0123abcd"
+
+    def refuse_files(repo_id, **options):
+        try:
+            raise errors.HfHubHTTPError("403 Forbidden", response=Response())
+        except errors.HfHubHTTPError as cause:
+            raise errors.LocalEntryNotFoundError("cannot find the requested files in the local cache") from cause
+
+    monkeypatch.setattr(huggingface_hub.HfApi, "repo_info", lambda self, repo_id, **options: Info())
+    monkeypatch.setattr(huggingface_hub, "snapshot_download", refuse_files)
+    with pytest.raises(UserError, match="refused the files .*HTTP 403") as error:
+        H.HuggingFaceHub().download("org/name", "main", tmp_path)
+    assert "public gated repos" in str(error.value) and "network" not in str(error.value)
+
+    def offline(repo_id, **options):
+        raise errors.LocalEntryNotFoundError("cannot find the requested files in the local cache")
+
+    monkeypatch.setattr(huggingface_hub, "snapshot_download", offline)
+    with pytest.raises(UserError, match="Check the network connection"):
+        H.HuggingFaceHub().download("org/name", "main", tmp_path)
+
 
 def test_repair_preserves_requested_suite_and_resolved_revision(published, tmp_path):
     from duplexcua.cli.doctor import dataset_checks

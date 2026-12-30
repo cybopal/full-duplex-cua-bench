@@ -103,8 +103,6 @@ def test_a_stopped_run_is_reported_and_resumed(world):
 
 def test_requests_that_cannot_run(world):
     tmp_path, model = world
-    with pytest.raises(UserError, match="one trial at a time"):
-        go(world, Sessions(), [], jobs=4)
     with pytest.raises(UserError, match="macOS suite requires --lang en"):
         run.run(suite="macos", model=str(model), tasks="all", language="zh")
     with pytest.raises(UserError, match="holds no run to resume"):

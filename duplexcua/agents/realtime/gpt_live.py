@@ -122,7 +122,7 @@ NESTED_ERROR_FIELDS = ("error", "status_details", "reason", "response")
 INFO = SessionInfo(
     protocol=PROTOCOL, audio_in=AudioFormat(SAMPLE_RATE, FRAME_MS), audio_out_rate=SAMPLE_RATE,
     turn_detection="transcript", interruption="local", continuation="explicit", output_items="stream",
-    output_end="exhaustion", speech_text="at_end", observation_edit="none",
+    output_end="exhaustion", speech_text="at_end", input_timing="stream", observation_edit="none",
     initial_observation_channel="instructions", usage_unit="connection_seconds",
     policy=TrialPolicy(
         cancel_at_end=False, connection_budget=True, connection_budget_check="tick", screenshots="hash_only",

@@ -602,7 +602,7 @@ def test_invalid_fixture_stops_before_model_and_is_readable_as_invalid_setup(tmp
     assert out["failure_kind"] == "setup_initial_checks_failed"
 
 
-@pytest.mark.parametrize("name", ["cascade", "omni", "gemini", "nemotron"])
+@pytest.mark.parametrize("name", ["cascade", "omni", "nemotron"])
 def test_unsupported_output_cannot_silently_use_another_player(tmp_path, name):
     from importlib import import_module
 
@@ -611,6 +611,123 @@ def test_unsupported_output_cannot_silently_use_another_player(tmp_path, name):
     script.info = import_module(f"duplexcua.agents.{package}.{name}").INFO
     with pytest.raises(ValueError, match="unsupported queued"):
         LocalVoiceLink.from_profile(script, Clock(), MACOS_PROFILE.audio, tmp_path)
+
+
+def test_queued_strategies_follow_the_declared_capabilities(tmp_path):
+    """The platform names no protocol: delivery follows who detects the turn, playback how output is
+    delimited, and a session that declares nothing gets the reference behaviour."""
+    from dataclasses import replace
+    from duplexcua.audio.receipts import TranscriptReceipts
+    from duplexcua.runner.output.elapsed import ResponseSegments, StreamRuns, TurnSegments
+
+    def link(**capabilities):
+        script = Script()
+        script.info = replace(Script.info, protocol="new", **capabilities)
+        return LocalVoiceLink.from_profile(script, Clock(), MACOS_PROFILE.audio, tmp_path)
+
+    plain = link()
+    assert plain.receipts is None and plain.segments is None and type(plain.gate).__name__ == "BatchGate"
+    assert plain.settings.barge_action == "session"
+    assert isinstance(link(output_items="per_response", output_end="response_done").segments, TurnSegments)
+    mixed = link(turn_detection="transcript", input_timing="stream", output_items="per_response",
+                 output_end="exhaustion")
+    assert isinstance(mixed.receipts, TranscriptReceipts) and isinstance(mixed.segments, ResponseSegments)
+    assert isinstance(link(output_items="stream", output_end="exhaustion").segments, StreamRuns)
+    with pytest.raises(ValueError, match="unsupported queued delivery .*input_timing"):
+        link(turn_detection="transcript")
+    with pytest.raises(ValueError, match="unsupported queued delivery .* 'client'"):
+        link(turn_detection="client")
+    with pytest.raises(ValueError, match="unsupported queued playback .* 'chunks'"):
+        link(output_items="chunks")
+    assert not any(isinstance(value, tuple) and value and isinstance(value[0], tuple)
+                   for value in vars(MACOS_PROFILE.audio).values())  # no per-protocol tables
+
+
+def test_gemini_turns_play_and_are_cut_by_the_server(tmp_path):
+    """Wire frames of Gemini Live through its session and the queued link: delivery by voice activity, one
+    item per turn with the turn's transcript, a server interruption that stops playback and mutes the rest
+    of the turn."""
+    import base64
+    from dataclasses import replace
+    from duplexcua.agents.realtime.gemini import GeminiLiveSession
+    from duplexcua.api import At
+    from duplexcua.runner.events import (AgentSpeech, InputReceived, PlaybackEnded, PlaybackStarted, ResponseEnded,
+                                         ResponseIdle)
+    from duplexcua.scoring.evidence.macos_speech import speech_projection
+
+    def audio(ms):
+        return {"inlineData": {"mimeType": "audio/pcm;rate=24000",
+                               "data": base64.b64encode(b"\x00\x10" * 24 * ms).decode()}}
+
+    async def run():
+        session = GeminiLiveSession({"model": "m"})
+        clock = Clock()
+        clock.start()
+        link = LocalVoiceLink.from_profile(session, clock, MACOS_PROFILE.audio, tmp_path)
+        events = []
+        link._listener = events.append
+
+        async def frame(message):
+            for event in session._decode(message):
+                await link._on_event(event)
+
+        clip = replace(library(tmp_path).resolve("voice/opening.wav"), utt_id="line")
+        await link.play(clip, At(0))
+        _, parts = link.track.take(0, 1600, False, None)
+        link.block_sent(parts, 0, .1, 0)
+        await frame({"voiceActivity": {"type": "ACTIVITY_START", "audioOffset": "0.001s"}})
+        link.end_clip(parts[0][0])
+        assert link.activity().input_pending == ("line",)
+        await frame({"voiceActivity": {"type": "ACTIVITY_END", "audioOffset": "0.095s"}})
+        receipt, = [e for e in events if isinstance(e, InputReceived)]
+        assert receipt.extra["delivery"] == "full" and not link.activity().input_pending
+
+        now = clock.raw()
+        await frame({"serverContent": {"modelTurn": {"parts": [audio(200)]}, "outputTranscription": {"text": "On "}}})
+        await link.tick(now)
+        await frame({"serverContent": {"modelTurn": {"parts": [audio(200)]}, "outputTranscription": {"text": "it."}}})
+        await frame({"serverContent": {"turnComplete": True}})
+        await link.tick(now + .2)
+        assert link.activity().playing  # the turn has ended, its audio has not
+        await link.tick(now + .5)
+        end, = [e for e in events if isinstance(e, PlaybackEnded)]
+        assert (end.item_id, end.reason, end.played_ms) == ("gemini-r1", "finished", 400)
+        assert end.extra["transcript"] == "On it." and not end.extra["interrupted"]
+        assert (tmp_path / end.extra["audio_file"]).stat().st_size == 44 + 2 * 24 * 400
+        assert [e.response_id for e in events if isinstance(e, ResponseIdle)] == ["gemini-r1"]
+        assert [e.text for e in events if isinstance(e, AgentSpeech)] == ["On it."]
+
+        # a second turn, already complete on the server, is still playing when a third is cut
+        await frame({"serverContent": {"modelTurn": {"parts": [audio(1000)]}, "outputTranscription": {"text": "A"}}})
+        await frame({"serverContent": {"turnComplete": True}})
+        await frame({"serverContent": {"modelTurn": {"parts": [audio(1000)]}, "outputTranscription": {"text": "B"}}})
+        start = clock.raw()
+        await link.tick(start)
+        await link.tick(start + .3)
+        await frame({"voiceActivity": {"type": "ACTIVITY_START", "audioOffset": "2s"}})
+        assert link.activity().playing  # this protocol cuts by itself: detected speech alone does not
+        await frame({"serverContent": {"interrupted": True}})
+        assert not link.activity().playing
+        await frame({"serverContent": {"modelTurn": {"parts": [audio(500)]}}})  # the rest of the cut turn
+        await frame({"toolCall": {"functionCalls": [{"id": "c1", "name": "observe", "args": {}}]}})
+        await link.tick(start + .4)
+        assert not link.activity().playing and not link.activity().calls_open
+        await frame({"voiceActivity": {"type": "ACTIVITY_END", "audioOffset": "3s"}})
+        await link.tick(start + .5)
+        ends = [e for e in events if isinstance(e, PlaybackEnded)][1:]
+        assert [(e.item_id, e.reason, e.cause) for e in ends] == [("gemini-r2", "interrupted", "interrupted"),
+                                                                   ("gemini-r3", "interrupted", "interrupted")]
+        assert 250 <= ends[0].played_ms <= 400 and ends[1].played_ms == 0
+        assert [e.item_id for e in events if isinstance(e, PlaybackStarted)] == ["gemini-r1", "gemini-r2"]
+        assert [(e.response_id, e.status) for e in events if isinstance(e, ResponseEnded)] == [
+            ("gemini-r1", "completed"), ("gemini-r2", "completed"), ("gemini-r3", "cancelled")]
+        assert [e.response_id for e in events if isinstance(e, ResponseIdle)][-1] == "gemini-r3"
+
+        trace = [dict(kind=record[0], t=e.t, **record[1]) for e in events if (record := e.trace())]
+        projected, uncertain = speech_projection(trace)
+        assert [e["text"] for e in projected if e["kind"] == "agent_speech"] == ["On it."]
+        assert uncertain  # how much of the cut turn's text was heard is not known
+    asyncio.run(run())
 
 
 @pytest.mark.parametrize("name,blocked,cancel", [("openai", False, False), ("grok", False, True),

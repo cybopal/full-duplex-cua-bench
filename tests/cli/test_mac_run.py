@@ -91,7 +91,8 @@ def test_reject_corrupt_audio_before_boot(world):
 
 def test_doctor_rejects_incompatible_audio_before_handshake(tmp_path, monkeypatch):
     path = tmp_path / "unsupported.json"
-    path.write_text(json.dumps({"protocol": "gemini_live", "model": "test", "api_key_env": "TEST_KEY"}))
+    path.write_text(json.dumps({"protocol": "nemotron", "model": "test", "api_key_env": "TEST_KEY",
+                                "endpoint": "ws://127.0.0.1:9/v1/realtime"}))
     monkeypatch.setenv("TEST_KEY", "local-test")
     checks = doctor.model_checks(str(path), handshake=lambda _: pytest.fail("contacted endpoint"), suite="macos")
     assert checks[-1].name == "model audio" and checks[-1].status == doctor.FAIL

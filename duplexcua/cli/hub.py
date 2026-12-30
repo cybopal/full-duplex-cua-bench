@@ -77,10 +77,29 @@ class HuggingFaceHub:
                             f"Sign in with `hf auth login` (or set HF_TOKEN) with an account that accepted the "
                             f"terms at {page}") from None
         except (errors.HfHubHTTPError, OSError) as exc:
+            if _refused(exc):
+                # The Hub answered and said no. huggingface_hub reports this as a missing local file.
+                raise UserError(f"Hugging Face refused the files of {repo_id} for this token (HTTP {_refused(exc)})",
+                                f"Accept the terms at {page}. A fine-grained token also needs the permission "
+                                f"\"Read access to contents of all public gated repos you can access\"; change it "
+                                f"at https://huggingface.co/settings/tokens, or sign in with a read token "
+                                f"(`hf auth login`), then run the command again") from None
             raise UserError(f"the download from {repo_id} failed: {type(exc).__name__}: {exc}",
                             "Check the network connection and run the command again; files already "
                             "downloaded are kept") from None
         return commit
+
+
+def _refused(exc: BaseException | None) -> int | None:
+    """401 or 403 when a request behind ``exc`` was answered with it, else None."""
+    seen = set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+        if status in (401, 403):
+            return status
+        exc = exc.__cause__ or exc.__context__
+    return None
 
 
 def file_sha256(path: Path) -> str:

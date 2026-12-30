@@ -82,7 +82,7 @@ INFO = SessionInfo(
     turn_detection="server", interruption="truncate", continuation="explicit", output_items="server",
     output_end="item_done", speech_text="with_item", observation_edit="fold", initial_observation_channel="item",
     usage_unit="seconds",
-    policy=TrialPolicy(malformed_call_limit=1, late_failure_overrides_outcome=True))
+    policy=TrialPolicy(malformed_call_limit=1, late_failure_overrides_outcome=True, queued_barge="cancel"))
 
 
 def validate_profile(profile: Mapping[str, Any]) -> None:

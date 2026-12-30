@@ -153,3 +153,20 @@ def test_malformed_file_inventory_is_a_failed_initial_check():
     result = initial_checks({"files": ["unexpected"]}, [
         {"type": "finder_file_exists", "rel_path": "example", "name": "fixture"}])
     assert not result["passed"] and not result["checks"][0]["ok"]
+
+
+@pytest.mark.parametrize("version,accepted", [("26.5.1", True), ("27.3.1", True), ("25.6", False), ("", False)])
+def test_host_needs_macos_26_or_later(tmp_path, monkeypatch, version, accepted):
+    import platform
+    from duplexcua.envs.macos import image
+
+    monkeypatch.setattr(platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(platform, "machine", lambda: "arm64")
+    monkeypatch.setattr(platform, "mac_ver", lambda: (version, ("", "", ""), "arm64"))
+    monkeypatch.setattr(image, "run", lambda *command: b"0.9.0\n" if command[0] == "lume" else
+                        __import__("plistlib").dumps({"FilesystemType": "apfs"}))
+    if accepted:
+        image.check_host(tmp_path)
+    else:
+        with pytest.raises(ValueError, match="macOS 26 or later"):
+            image.check_host(tmp_path)

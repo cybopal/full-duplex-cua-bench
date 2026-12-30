@@ -212,6 +212,8 @@ def control_status(url: str, token: str) -> dict[str, Any] | None:
 def status(suite: str, *, env_root: str | None = None,
            probe: Callable[[str, str], Mapping[str, Any] | None] = control_status) -> dict[str, Any]:
     """What is on this host: the package and the deployment, with the state of every environment service."""
+    if suite == "macos":
+        return macos_status(env_root)
     require_web(suite)
     from duplexcua.envs.web import suite as web
     from duplexcua.envs.web.package import PackageError
@@ -232,6 +234,34 @@ def status(suite: str, *, env_root: str | None = None,
                          else "ready" if answer.get("ready") else "not ready",
                          "env_api": (answer or {}).get("env_api")}
         out["deployment"] = {"started_utc": deployment.started_utc, "apps": apps}
+    return out
+
+
+def macos_status(env_root: str | None = None) -> dict[str, Any]:
+    """The verified archive and the prepared seed of this host. Reads the two records; the seed is then checked
+    as a run checks it (stopped, service of this checkout), without starting a virtual machine."""
+    from duplexcua.envs.macos import image
+
+    folder = image.directory(env_root)
+    out: dict[str, Any] = {"suite": "macos", "directory": str(folder), "package": None, "deployment": None}
+
+    def record(name: str) -> dict[str, Any] | None:
+        try:
+            return json.loads((folder / name).read_bytes())
+        except (OSError, ValueError):
+            return None
+
+    package, deployment = record("package.json"), record("deployment.json")
+    if package:
+        out["package"] = {"archive": package.get("archive"), "sha256": package.get("sha256")}
+    if deployment:
+        try:
+            image.verified_deployment(env_root)
+            state = "ready"
+        except (OSError, RuntimeError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+            state = f"not usable: {exc}"
+        out["deployment"] = {"seed": deployment.get("seed"), "service_digest": deployment.get("service_digest"),
+                             "origin": deployment.get("origin"), "state": state}
     return out
 
 
@@ -263,6 +293,14 @@ def reset(suite: str, *, apps: str | None = None, env_root: str | None = None, r
 def format_status(info: Mapping[str, Any]) -> str:
     lines = [f"Environment directory: {info['directory']}"]
     package = info.get("package")
+    if info["suite"] == "macos":
+        lines.append(f"Archive: {package['archive']}\n  sha256 {package['sha256']}" if package else
+                     "Archive: none (get it with `duplexcua env pull macos`; not needed for a seed prepared "
+                     "with --seed-config)")
+        seed = info.get("deployment")
+        lines.append(f"Seed: {seed['seed']}, {seed['state']}\n  service sha256 {seed['service_digest']}" if seed
+                     else "Seed: none (prepare one with `duplexcua env up macos`)")
+        return "\n".join(lines)
     if package:
         lines += [f"Package: {package['root']}", f"  interface version {package['env_api']}, "
                   f"{len(package['apps'])} applications", f"  lock sha256 {package['lock_sha256']}"]

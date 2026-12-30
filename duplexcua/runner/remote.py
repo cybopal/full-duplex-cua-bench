@@ -42,13 +42,17 @@ _EVENTS = {name: cls for name, cls in vars(events).items()
 
 
 def _error(exc: BaseException) -> dict[str, Any]:
-    """Export classification and frame locations only. Never send source lines or exception text."""
+    """Export the classification, frame locations and, for a failure the session classified itself, its message
+    (sessions scrub their key from it; the runner scrubs the record again). Never send source lines or the text
+    of any other exception."""
     if isinstance(exc, SessionError):
         failed = exc
     else:
         failed = SessionError("voice link failed", "infra" if isinstance(exc, (ConnectionError, TimeoutError))
                               else "client")
     result = {key: getattr(failed, key) for key in ("where", "kind", "status", "retry_after_s")}
+    if failed is exc:
+        result["message"] = str(exc)
     if failed.kind == "client":
         frames = traceback.extract_tb((exc.__cause__ or exc).__traceback__)[-10:]
         result["details"] = {"engine_frames": [f"{Path(f.filename).name}:{f.lineno} in {f.name}" for f in frames]}
@@ -407,7 +411,9 @@ class RemoteVoiceLink:
                     if waiter and not waiter.done():
                         waiter.set_result((msg["result"], stamp))
                 elif kind == "error":
-                    raise SessionError("remote voice link failed", **msg["failure"])
+                    failure = dict(msg["failure"])
+                    message = failure.pop("message", None)
+                    raise SessionError("remote voice link failed" + (f": {message}" if message else ""), **failure)
                 elif kind == "check_start":
                     # A guest read can overlap a tool reply. Keep the receiver free for acknowledgements.
                     task = asyncio.create_task(self._check_start(msg["utt_id"]))

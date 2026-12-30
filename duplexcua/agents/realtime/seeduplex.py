@@ -93,7 +93,7 @@ REFUSAL = re.compile(r"\brefusal\b|model refused|^refused$|content (?:policy|fil
 INFO = SessionInfo(
     protocol=PROTOCOL, audio_in=AudioFormat(INPUT_RATE, FRAME_MS), audio_out_rate=OUTPUT_RATE,
     turn_detection="transcript", interruption="server", continuation="auto", output_items="per_response",
-    output_end="exhaustion", speech_text="with_item", observation_edit="none",
+    output_end="exhaustion", speech_text="with_item", input_timing="sent", observation_edit="none",
     initial_observation_channel="instructions", usage_unit="connection_seconds",
     policy=TrialPolicy(cancel_at_end=False, connection_budget=True, connection_budget_check="response_done",
                        speak_turn_opens_on="response_completed", malformed_call_reply=MALFORMED_CALL_REPLY,

@@ -2,11 +2,44 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
+import urllib.request
 from typing import Any, Callable, Mapping
+from urllib.parse import urlsplit
 
 from ..api import FrameLog
 from .base import NoFrameLog
+
+
+PROXY_SCHEMES = {"ws": "http", "wss": "https"}
+
+
+def proxy_for(url: str) -> str | None:
+    """The HTTP proxy this host is set up to use for ``url``, or None for a direct connection.
+
+    The setting is the one every other HTTP client on the host follows: the ``HTTPS_PROXY`` / ``HTTP_PROXY`` /
+    ``NO_PROXY`` environment variables, else the system proxy of macOS or Windows. A ``wss://`` address follows
+    the HTTPS setting and a ``ws://`` address the HTTP one. Loopback addresses are never proxied. Only HTTP
+    proxies can carry the connection: a setting that names another kind (SOCKS) is an error, because ignoring
+    it would send the key over a route the host was told not to use.
+    """
+    parts = urlsplit(url)
+    host = parts.hostname or ""
+    try:
+        loopback = ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        loopback = host == "localhost" or host.endswith(".localhost")
+    if loopback or urllib.request.proxy_bypass(host):
+        return None
+    proxy = urllib.request.getproxies().get(PROXY_SCHEMES.get(parts.scheme, parts.scheme))
+    if not proxy:
+        return None
+    if urlsplit(proxy).scheme not in ("http", "https"):
+        raise ConnectError(f"the proxy configured for {parts.scheme}:// addresses is not an HTTP proxy "
+                           f"({urlsplit(proxy).scheme}://); set HTTPS_PROXY to an http:// proxy or NO_PROXY "
+                           f"to {host}")
+    return proxy
 
 
 class ConnectError(Exception):
@@ -36,6 +69,7 @@ class WebSocketTransport:
         self.url, self.headers = url, dict(headers)
         self.frame_log = frame_log or NoFrameLog()
         self._http_session = http_session or self._default_session
+        self._proxied = http_session is None  # an injected client decides its own route
         self._refuse_redirects, self._total_timeout_s = refuse_redirects, total_timeout_s
         self._http = self._ws = None
         self._send_lock = asyncio.Lock()
@@ -58,9 +92,10 @@ class WebSocketTransport:
 
     async def connect(self) -> None:
         """Open the socket. Raises :class:`ConnectError`; :class:`RedirectRefused` passes through."""
+        route = {"proxy": proxy} if self._proxied and (proxy := proxy_for(self.url)) else {}
         self._http = self._http_session()
         try:
-            self._ws = await self._http.ws_connect(self.url, headers=self.headers, max_msg_size=0)
+            self._ws = await self._http.ws_connect(self.url, headers=self.headers, max_msg_size=0, **route)
         except RedirectRefused:
             await self._http.close()
             raise

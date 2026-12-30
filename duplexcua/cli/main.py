@@ -107,7 +107,7 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--force", action="store_true", help="forget the deployment record even when a project could "
                                                         "not be taken down")
     _env_dir(e)
-    e = env.add_parser("status", help="show the package and the running applications")
+    e = env.add_parser("status", help="show the package and the running applications, or the macOS seed")
     e.add_argument("suite", choices=("web", "macos"))
     e.add_argument("--json", action="store_true", help="print JSON")
     _env_dir(e)
@@ -150,8 +150,6 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", metavar="RUN_DIR", help="run directory (default: runs/<suite>-<model>-<lang>-<time>)")
     p.add_argument("--resume", action="store_true", help="continue the run in --out: skip items that have a "
                                                          "result or no attempts left")
-    p.add_argument("--jobs", type=int, default=1, metavar="N", help="trials at a time; only 1 is supported (for more, start one run per "
-                                                                    "application on a standing deployment)")
     p.add_argument("--max-cost-usd", type=float, metavar="N",
                    help="stop when the run directory has cost N USD in total (default: no limit; only for protocols that "
                         "know their prices)")
@@ -279,7 +277,7 @@ def _run(a: argparse.Namespace) -> int:
     from . import run
 
     return run.run(suite=a.suite, model=a.model, tasks=a.tasks, language=a.lang, voice=a.voice, out=a.out,
-                   resume=a.resume, jobs=a.jobs, judge=a.judge, data=a.data, env_root=a.env_dir,
+                   resume=a.resume, judge=a.judge, data=a.data, env_root=a.env_dir,
                    base_port=a.base_port, subnet=a.subnet, local_images=a.local_image, keep_env=a.keep_env,
                    score=not a.no_score, max_cost_usd=a.max_cost_usd, max_connection_s=a.max_connection_seconds,
                    probe=not a.no_probe)

@@ -42,13 +42,19 @@ from .events import (Activity, AgentSpeech, AudioDelivered, ClipEvent, Diagnosti
                      SpeechDetected, ToolCallIssued, ToolCallWithdrawn)
 from .gate import ResponseGate, response_gate
 from .output import SpeechSpan, output_strategy
-from .output.elapsed import ResponseSegments, StreamRuns
+from .output.elapsed import ResponseSegments, StreamRuns, TurnSegments
 
 UNIT_S = 1.0  # an audio unit: ``audio_delivered.unit`` is the chunk end minus this
 CANCEL_POLL_S = 0.05
 PERIOD_EPSILON = 1e-9
 MIN_SPEECH_MS = 160  # shortest speech segment assumed when its end position has to be estimated
 BARGE_MODES = ("vad", "vad+track")
+# Queued speech: what proves delivery, by who detects the user's turn; and how output audio is segmented for
+# elapsed-time playback, by how the protocol delimits it (None: the server's items are played as they are).
+RECEIPT_RULES = {"stream": "delta", "session": "anchored", "sent": "lagged"}
+QUEUED_SEGMENTERS = {("server", "item_done"): None, ("stream", "exhaustion"): "runs_wall",
+                     ("stream", "item_done"): "runs_stream", ("per_response", "exhaustion"): "segments",
+                     ("per_response", "response_done"): "turns"}
 
 
 @dataclass(frozen=True)
@@ -68,6 +74,7 @@ class LinkSettings:
     response_gate: str = "idle"
     player: str = "session"
     transcript_rule: str | None = None
+    segmenter: str | None = None
     barge_action: str = "session"
     provider_errors: str = "session"
     audio_directory: Path | None = None
@@ -101,23 +108,24 @@ class LocalVoiceLink:
         """Reject an incompatible playback or delivery strategy before paying for a session."""
         if audio.provider_errors not in ("session", "retry"):
             raise ValueError(f"unknown provider error rule {audio.provider_errors!r}")
-        for _, action in audio.barge_actions:
-            if action not in ("local", "cancel"):
-                raise ValueError(f"unknown barge action {action!r}")
-        for _, gate in audio.response_gates:
-            response_gate(gate)
         response_gate(audio.response_gate)
-        modes = {"delta": ("transcript", "stream", "exhaustion"),
-                 "anchored": ("transcript", "stream", "item_done"),
-                 "lagged": ("transcript", "per_response", "exhaustion")}
-        rules = dict(audio.transcript_rules)
-        if (len(rules) != len(audio.transcript_rules) or any(r not in modes for r in rules.values())
-                or (rules and audio.track != "queue")):
-            raise ValueError("invalid transcript rules")
         if audio.track == "queue":
-            expected = modes.get(rules.get(info.protocol), ("server", "server", "item_done"))
-            if audio.player != "elapsed" or (info.turn_detection, info.output_items, info.output_end) != expected:
-                raise ValueError(f"unsupported queued playback or delivery for {info.protocol}")
+            if audio.player != "elapsed":
+                raise ValueError(f"incompatible player {audio.player!r} for {audio.track}")
+            if info.policy.queued_barge not in ("session", "local", "cancel"):
+                raise ValueError(f"unknown barge action {info.policy.queued_barge!r}")
+            if info.policy.queued_response_gate is not None:
+                response_gate(info.policy.queued_response_gate)
+            if info.turn_detection == "transcript":
+                if info.input_timing not in RECEIPT_RULES:
+                    raise ValueError(f"unsupported queued delivery for {info.protocol}: its input transcripts "
+                                     f"have no declared timing (SessionInfo.input_timing)")
+            elif info.turn_detection != "server":
+                raise ValueError(f"unsupported queued delivery for {info.protocol}: no delivery rule for "
+                                 f"turn detection {info.turn_detection!r}")
+            if (info.output_items, info.output_end) not in QUEUED_SEGMENTERS:
+                raise ValueError(f"unsupported queued playback for {info.protocol}: no elapsed-time strategy "
+                                 f"for output {info.output_items!r} ended by {info.output_end!r}")
         elif audio.player != "session":
             raise ValueError(f"incompatible player {audio.player!r} for {audio.track}")
 
@@ -132,11 +140,14 @@ class LocalVoiceLink:
             track = TimelineTrack()
         else:
             raise ValueError(f"incompatible audio strategies {strategy}")
+        info, queued = session.info, audio.track == "queue"
+        receipts = queued and info.turn_detection == "transcript"
         settings = LinkSettings(chunk_s=audio.chunk_s, tick_s=audio.tick_s, barge_mode=audio.barge_mode,
                                 delivered_every_s=audio.delivered_every_s,
-                                response_gate=dict(audio.response_gates).get(session.info.protocol, audio.response_gate),
-                                transcript_rule=dict(audio.transcript_rules).get(session.info.protocol),
-                                barge_action=dict(audio.barge_actions).get(session.info.protocol, "session"),
+                                response_gate=(queued and info.policy.queued_response_gate) or audio.response_gate,
+                                transcript_rule=RECEIPT_RULES[info.input_timing] if receipts else None,
+                                segmenter=QUEUED_SEGMENTERS[info.output_items, info.output_end] if queued else None,
+                                barge_action=info.policy.queued_barge if queued else "session",
                                 provider_errors=audio.provider_errors,
                                 player=audio.player, audio_directory=out_dir / "played" if audio.keep_audio else None)
         return cls(session, clock=clock, track=track, settings=settings)
@@ -164,11 +175,13 @@ class LocalVoiceLink:
             self.player = ElapsedPlayer(self.rate, self._playback_started, self._playback_ended)
             if settings.transcript_rule:
                 self.receipts = TranscriptReceipts(settings.transcript_rule, self.track.deliveries)
-                if settings.transcript_rule == "lagged":
-                    self.segments = ResponseSegments(self.player)
-                else:
-                    self.segments = StreamRuns(self.player, lambda item: self.begin_response(item, kind="voice"),
-                                               gap_clock="wall" if settings.transcript_rule == "delta" else "stream")
+            if settings.segmenter == "segments":
+                self.segments = ResponseSegments(self.player)
+            elif settings.segmenter == "turns":
+                self.segments = TurnSegments(self.player)
+            elif settings.segmenter is not None:
+                self.segments = StreamRuns(self.player, lambda item: self.begin_response(item, kind="voice"),
+                                           gap_clock=settings.segmenter.removeprefix("runs_"))
         self._announced: set[str] = set()  # responses the server announced that have not started
         self._open: set[str] = set()  # responses that have started and not ended
         self._deferred_calls: dict[str | None, int] = {}  # call id -> announcements (dispatch=False) not issued

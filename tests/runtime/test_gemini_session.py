@@ -218,10 +218,6 @@ def test_interrupted_turn_drops_calls_and_ends_cancelled():
         assert isinstance(started_next, ResponseStarted) and started_next.response_id == "gemini-r2"
         assert not session.usage().complete
 
-        keep = G.GeminiLiveSession({"model": "m"}, http_session=Socket, drop_calls_of_interrupted_turn=False)
-        keep._decode({"serverContent": {"modelTurn": {"parts": [audio()]}, "interrupted": True}})
-        assert any(isinstance(e, ToolCallEvent) for e in keep._decode(
-            {"toolCall": {"functionCalls": [{"id": "c1", "name": "browser_click", "args": {}}]}}))
     asyncio.run(run())
 
 
@@ -466,3 +462,19 @@ def test_receipts_need_usable_offsets_and_a_later_end():
     assert input_receipts(trace(560, None), strict_offsets=True) == {}  # an end without offset delivers nothing
     assert input_receipts(trace(560, 560), strict_offsets=True) == {}  # nor one that is not later
     assert input_receipts(trace(None, 3200)) == {3: {"first": ["open0"], "complete": ["open0"]}}
+
+
+def test_depleted_prepaid_credits_are_the_accounts_failure():
+    from duplexcua.agents.realtime.gemini import classify_failure
+
+    failure = classify_failure("setup", 1011, "socket_closed", "Your prepayment credits are depleted. Please go "
+                               "to AI Studio at https://aistudio.google.com/projects to manage your project")
+    assert failure.kind == "quota"
+
+
+def test_a_reached_spending_cap_is_the_accounts_failure():
+    from duplexcua.agents.realtime.gemini import classify_failure
+
+    failure = classify_failure("setup", 1011, "socket_closed", "Your project has exceeded its monthly spending "
+                               "cap. Please go to AI Studio at https://aistudio.google.com/spend to manage it")
+    assert failure.kind == "quota"

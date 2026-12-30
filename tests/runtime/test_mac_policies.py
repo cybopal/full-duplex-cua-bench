@@ -125,8 +125,10 @@ def test_new_call_reopens_accepted_finish():
 
 def test_completed_empty_reply_is_protocol_specific():
     trial = view()
-    for protocol in ("qwen_realtime", "openai_realtime", "grok"):
-        term = policies_for(PROFILE, protocol).termination(PROFILE.termination, PROFILE.ask, None, Trace(), TrialPolicy())
+    from importlib import import_module
+    for protocol, module in (("qwen_realtime", "qwen"), ("openai_realtime", "openai"), ("grok", "grok")):
+        policy = import_module(f"duplexcua.agents.realtime.{module}").INFO.policy
+        term = policies_for(PROFILE).termination(PROFILE.termination, PROFILE.ask, None, Trace(), policy)
         asyncio.run(term.on_finish(0, trial, lambda: 0))
         term.on_event(ResponseBegan(1, "final"))
         term.on_response_done(ResponseEnded(2, "final"))

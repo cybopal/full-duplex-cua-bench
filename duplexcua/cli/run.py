@@ -158,7 +158,7 @@ class _WebEnvironment:
 
 
 def run(*, suite: str, model: str, tasks: str, language: str = "en", voice: str = "synthetic",
-        out: str | None = None, resume: bool = False, jobs: int = 1, judge: str | None = None,
+        out: str | None = None, resume: bool = False, judge: str | None = None,
         data: str | None = None, env_root: str | None = None, base_port: int | None = None,
         subnet: str | None = None, local_images: list[str] | None = None, keep_env: bool = False,
         score: bool = True, max_cost_usd: float | None = None, max_connection_s: float | None = None,
@@ -179,15 +179,8 @@ def run(*, suite: str, model: str, tasks: str, language: str = "en", voice: str 
             raise UserError("the macOS suite requires --lang en")
         if base_port is not None or subnet or local_images or keep_env:
             raise UserError("--base-port, --subnet, --local-image and --keep-env apply to Web deployments only")
-        if jobs != 1:
-            raise UserError("macOS runs one trial at a time, use --jobs 1")
     else:
         require_web(suite)
-    if jobs != 1:
-        raise UserError("--jobs: this version runs one trial at a time",
-                        "For several workers, deploy once with `duplexcua env up web` and start one run per "
-                        "application (--tasks app:NAME), each with its own --out: runs on one deployment never "
-                        "use the same application at the same time. Combine them with `duplexcua merge`.")
     if language not in LANGUAGES:
         raise UserError(f"--lang must be one of {', '.join(LANGUAGES)}")
     profile = model_profile.load_model_profile(model)

@@ -84,7 +84,7 @@ INFO = SessionInfo(
     policy=TrialPolicy(cancel_at_end=False, connection_budget=True,
                        connection_budget_check="tick", screenshots="hash_only", late_failure_overrides_outcome=True,
                        rate_limit_stops_run=True,
-                       record_after_outcome=True))
+                       record_after_outcome=True, queued_response_gate="batch_ack", empty_finish_reply=True))
 
 
 def validate_profile(profile: Mapping[str, Any]) -> None:

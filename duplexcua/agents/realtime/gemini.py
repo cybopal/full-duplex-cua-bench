@@ -50,6 +50,7 @@ from ...api import (AgentEvent, AudioFormat, AudioOut, FrameLog, InputTranscript
                     ToolCallCancelled, ToolCallEvent, ToolDelivery, ToolResult, ToolSpec, TrialPolicy, Usage, text_of)
 from ..auth import PROFILE_FIELDS, auth_headers, key_variable, validate_auth
 from ..base import BaseSession
+from ..transport import ConnectError, proxy_for
 
 PROTOCOL = "gemini_live"
 OFFICIAL_URL = ("wss://generativelanguage.googleapis.com/ws/"
@@ -75,7 +76,8 @@ MALFORMED_CALL = "Malformed Gemini function call (id, name or args)"
 PERMANENT_REASONS = frozenset({"UNAUTHENTICATED", "PERMISSION_DENIED", "API_KEY_INVALID", "API_KEY_EXPIRED",
                                "BILLING_DISABLED", "SERVICE_DISABLED", "CONSUMER_INVALID"})
 ACCOUNT_MESSAGES = ("api key not valid", "invalid api key", "api key expired", "billing is disabled",
-                    "billing must be enabled", "insufficient quota", "daily quota", "per day", "perday")
+                    "billing must be enabled", "insufficient quota", "daily quota", "per day", "perday",
+                    "credits are depleted", "spending cap")
 MESSAGE_STATUSES = (None, "INVALID_ARGUMENT", "RESOURCE_EXHAUSTED", "socket_closed", "WSServerHandshakeError")
 ACCOUNT_HTTP_STATUSES = (401, 403)
 
@@ -200,24 +202,22 @@ class GeminiLiveSession(BaseSession):
     """A Gemini Live session (module docstring).
 
     ``http_session`` is a factory of the HTTP client session (an ``aiohttp.ClientSession`` or an object with
-    the same ``ws_connect`` / ``close``). ``drop_calls_of_interrupted_turn``: tool calls that arrive for a turn
-    the server has cut are not issued.
+    the same ``ws_connect`` / ``close``). Tool calls that arrive for a turn the server has cut are not issued.
     """
 
     info = INFO
 
     def __init__(self, profile: Mapping[str, Any], *, frame_log: FrameLog | None = None,
-                 playback_probe: PlaybackProbe | None = None, http_session: Callable[[], Any] | None = None,
-                 drop_calls_of_interrupted_turn: bool = True):
+                 playback_probe: PlaybackProbe | None = None, http_session: Callable[[], Any] | None = None):
         super().__init__(frame_log=frame_log, playback_probe=playback_probe)
         validate_profile({"protocol": PROTOCOL, **profile})
         self.model = profile["model"]
         self.voice = profile.get("output_voice", DEFAULT_VOICE)
         self.url = profile.get("endpoint", OFFICIAL_URL)
         self.page = profile.get("page", PAGE_CHANNELS[0])
-        self.drop_calls_of_interrupted_turn = drop_calls_of_interrupted_turn
         self._auth = {**DEFAULT_AUTH, **{k: profile[k] for k in PROFILE_FIELDS if k in profile}}
         self._http_session = http_session or self._default_http_session
+        self._proxied = http_session is None  # an injected client decides its own route
         self.warnings: list[str] = []
         if (urlsplit(self.url).hostname or "") != OFFICIAL_HOST:
             self.warnings.append(f"endpoint host is not {OFFICIAL_HOST}: the key and the trial's data are sent "
@@ -281,11 +281,15 @@ class GeminiLiveSession(BaseSession):
         self._key = os.environ.get(self.key_env)
         if not self._key:
             raise SessionError(f"{self.key_env} is not set", "quota", where="connect")
+        try:
+            route = {"proxy": proxy} if self._proxied and (proxy := proxy_for(self.url)) else {}
+        except ConnectError as exc:
+            raise SessionError(str(exc), "infra", where="connect") from None
         self._http = self._http_session()
         try:
             self._ws = await asyncio.wait_for(self._http.ws_connect(
                 self.url, headers=auth_headers(self._auth, self._key), max_msg_size=0, autoclose=False,
-                heartbeat=HEARTBEAT_S, compress=COMPRESSION), CONNECT_TIMEOUT_S)
+                heartbeat=HEARTBEAT_S, compress=COMPRESSION, **route), CONNECT_TIMEOUT_S)
         except Exception as exc:  # a handshake exception may carry the request headers
             await self._http.close()
             failure = classify_failure("handshake", getattr(exc, "status", None), type(exc).__name__,
@@ -296,7 +300,11 @@ class GeminiLiveSession(BaseSession):
         try:
             return await asyncio.wait_for(self._configure(config), SETUP_TIMEOUT_S)
         except asyncio.TimeoutError:
+            await self.close()
             raise SessionError("Gemini setup timed out", "infra", where="setup") from None
+        except BaseException:
+            await self.close()  # a caller that gets no session may not close one
+            raise
 
     async def _configure(self, config: SessionConfig) -> SessionRecord:
         page = None
@@ -495,7 +503,7 @@ class GeminiLiveSession(BaseSession):
                 if "inlineData" in part:
                     out.append(AudioOut(t, response_id=turn.response_id, pcm=self._pcm(part["inlineData"]),
                                         sample_rate=OUTPUT_RATE))
-            if calls and not (turn.interrupted and self.drop_calls_of_interrupted_turn):
+            if calls and not turn.interrupted:
                 out.extend(self._calls(t, turn, calls))
         if content.get("turnComplete"):
             self._end_response(t, out, "completed", ev.get("usageMetadata"))

@@ -6,7 +6,7 @@ from typing import Callable
 
 import numpy as np
 
-from duplexcua.api import AgentEvent, AudioOut, OutputTranscript, ResponseDone
+from duplexcua.api import AgentEvent, AudioOut, OutputInterrupted, OutputTranscript, ResponseDone
 from duplexcua.audio.player import ElapsedPlayer, PlayItem
 
 
@@ -134,3 +134,35 @@ class ResponseSegments:
 
     def ended(self, item: PlayItem) -> str:
         return self.snapshots.pop(item.item_id, "")
+
+
+class TurnSegments:
+    """One playback item per model turn, for a protocol that marks only the end of a turn and cuts a turn
+    itself (``per_response`` / ``response_done``). The item carries the turn's id; its text is the turn's
+    transcript so far. When the server reports an interruption all playback stops, and what still arrives of
+    the cut turn is not played."""
+
+    def __init__(self, player: ElapsedPlayer):
+        self.player = player
+        self.text: dict[str, str] = {}
+        self.cut: set[str] = set()
+
+    def prepare(self, event: AgentEvent, now: float) -> AgentEvent | None:
+        if isinstance(event, OutputInterrupted):
+            if event.response_id:
+                self.cut.add(event.response_id)
+            for rid in dict.fromkeys(item.response_id for item in self.player.queue):
+                self.player.cancel(now, rid, "interrupted")
+            return None
+        if not isinstance(event, (AudioOut, OutputTranscript)):
+            return event
+        rid = event.response_id
+        if not rid:
+            raise ValueError("turn output without a response ID")
+        if isinstance(event, OutputTranscript):
+            self.text[rid] = event.text if event.final else self.text.get(rid, "") + event.text
+            return None
+        return None if rid in self.cut else replace(event, item_id=rid)
+
+    def ended(self, item: PlayItem) -> str:
+        return self.text.get(item.response_id, "")
