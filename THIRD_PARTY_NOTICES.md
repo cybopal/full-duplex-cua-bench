@@ -4,7 +4,7 @@ This file covers the **code repository**. The Web applications and the browser a
 
 ## Software that is installed, not included
 
-The [installation steps](docs/quickstart.md#2-install) use uv to install dependencies from their own sources. This repository contains no copy of them.
+The [installation steps](README.md#quickstart) use uv to install dependencies from their own sources. This repository contains no copy of them.
 
 | Package | Used for | License |
 | --- | --- | --- |

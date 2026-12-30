@@ -1,66 +1,61 @@
-# Connect your model
+# Connect your agent
 
-The **system under test** is what you evaluate. The benchmark talks to it through a **protocol**: the code that turns the simulated user's audio into requests to your server, and your server's answers into speech and tool calls. You describe your system in a small file, the **model profile**.
+The **agent** is what you evaluate. It may be a single realtime model, or a system: a model with its own planner, or a text model combined with the benchmark's reference agent and your speech services. The benchmark talks to it through a **protocol**: the code that turns the simulated user's audio into requests to your server, and your server's answers into speech and tool calls. You describe the agent in a small file, the **model profile**, and pass it with `--model`.
 
-```bash
-uv run duplexcua doctor --model model.yaml                      # checks the file, the key and one session
-uv run duplexcua run --model model.yaml --tasks quickstart
-```
+## What can be evaluated
 
-Every system gets the same input: the user's speech as audio, the page as accessibility-tree text, 14 browser tools and `finish_task`. Agents act on single page elements. There are no application-specific shortcuts. Screenshot observations are not part of this release.
+Every agent gets the same input: the user's speech as audio, the page as accessibility-tree text, 14 browser tools and `finish_task`. Agents act on single page elements. There are no application-specific shortcuts.
 
-## Three access types
+An agent can be evaluated if it
 
-| Access type | Protocols | You provide |
-| --- | --- | --- |
-| [Realtime speech interface](#realtime-speech-interface) | `openai_realtime` and the vendor protocols below | One endpoint that takes audio and returns audio and tool calls |
-| [Cascade](#cascade) | `cascade` | A chat server with tool calling, a speech recognizer, a speech synthesizer |
-| [Audio-input LLM](#audio-input-llm) | `omni` | A chat server that accepts audio, a speech synthesizer, a speech recognizer for diagnostics |
+- takes streaming audio and replies with audio,
+- reads pages as text, and
+- performs every computer action through the benchmark's tools.
 
-`uv run duplexcua doctor --protocols` lists the protocols of your installation. Each has an example profile, `configs/examples/<protocol>.yaml`, and a page that says what a server must implement.
+Your own planner or sub-agents may run behind that interface. See [an agent with its own planner](#an-agent-with-its-own-planner).
 
-### Realtime speech interface
+Version 1.1.1 does not support agents that need screenshots, agents that control the computer through their own tools, or products that can only be reached through their own interface. Scoring reads the benchmark's tool calls to decide when an agent responded, stopped or adjusted, so own-tool agents need more than a network interface. See the [roadmap](roadmap.md).
 
-One connection takes the user's audio, returns the model's audio and carries tool calls. The model or its server decides when to speak and when to yield.
+## Choose a protocol
 
-If you serve your own model, implement the OpenAI Realtime wire format as described in [`openai_realtime`](protocols/openai_realtime.md) and use that protocol. The other protocols speak the formats of particular services, or of servers compatible with them:
+| You have | Protocol | What you need to do | Suites |
+| --- | --- | --- | --- |
+| A hosted realtime API | The provider's, from the [table below](#realtime-protocols) | Set the model ID and the key | Web, macOS |
+| Your own speech model or agent | `openai_realtime` | Serve it in the [OpenAI Realtime format](protocols/openai_realtime.md) | Web, macOS |
+| A text model with tool calling | [`cascade`](#cascade-and-audio-input-models) | Write a [speech server](protocols/cascade.md#speech-servers) for recognition and synthesis | Web |
+| An audio-input model with tool calling | [`omni`](#cascade-and-audio-input-models) | Write the same speech server | Web |
 
-| Protocol | Service | Default key variable |
-| --- | --- | --- |
-| [`openai_realtime`](protocols/openai_realtime.md) | Any server with the OpenAI Realtime format; without `endpoint`, the official one | `DUPLEXCUA_MODEL_API_KEY`; without `endpoint`, `OPENAI_API_KEY` |
-| [`delegating_realtime`](protocols/delegating_realtime.md) | A realtime session whose voice model hands the work to a second, planning model | `OPENAI_API_KEY` |
-| [`gemini_live`](protocols/gemini_live.md) | Gemini Live | `GEMINI_API_KEY` |
-| [`grok`](protocols/grok.md) | Grok Voice | `XAI_API_KEY` |
-| [`qwen_realtime`, `qwen_live`](protocols/qwen.md) | Qwen-Omni Realtime, Qwen-Audio Live | `DASHSCOPE_API_KEY` |
-| [`seeduplex`](protocols/seeduplex.md) | Seeduplex | `SEED_SPEECH_API_KEY` |
-| [`nemotron`](protocols/nemotron.md) | Self-hosted voice-chat servers of the Nemotron family | `DUPLEXCUA_MODEL_API_KEY` |
+`uv run duplexcua doctor --protocols` lists the protocols of your installation. Each has a template, `configs/examples/<protocol>.yaml`, and a page that says what a server must implement.
+
+### Realtime protocols
+
+One connection takes the user's audio, returns the agent's audio and carries tool calls. The model or its server decides when to speak and when to yield.
+
+| Protocol | Service | Default key variable | Suites |
+| --- | --- | --- | --- |
+| [`openai_realtime`](protocols/openai_realtime.md) | Any server with the OpenAI Realtime format; without `endpoint`, the official one | `DUPLEXCUA_MODEL_API_KEY`; without `endpoint`, `OPENAI_API_KEY` | Web, macOS |
+| [`delegating_realtime`](protocols/delegating_realtime.md) | GPT-Live: a realtime session whose voice model hands the work to a second, planning model | `OPENAI_API_KEY` | Web, macOS |
+| [`gemini_live`](protocols/gemini_live.md) | Gemini Live | `GEMINI_API_KEY` | Web, macOS |
+| [`grok`](protocols/grok.md) | Grok Voice | `XAI_API_KEY` | Web, macOS |
+| [`qwen_realtime`, `qwen_live`](protocols/qwen.md) | Qwen-Omni Realtime, Qwen-Audio Live | `DASHSCOPE_API_KEY` | Web, macOS |
+| [`seeduplex`](protocols/seeduplex.md) | Seeduplex | `SEED_SPEECH_API_KEY` | Web, macOS |
+| [`nemotron`](protocols/nemotron.md) | Self-hosted voice-chat servers of the Nemotron family | `DUPLEXCUA_MODEL_API_KEY` | Web |
 
 Delegation is a property of one protocol, not an access type of its own: the planner is reached through the same session.
 
-### Cascade
+To use OpenAI's own service with `openai_realtime`, delete `endpoint` and `output_voice` from the template and set `model` to `gpt-realtime-2.1`. Without an `endpoint`, the protocol accepts only models whose price is built in.
 
-You provide three services: an OpenAI-compatible chat server with tool calling, a speech recognizer and a speech synthesizer. The benchmark supplies the reference agent that connects them. It detects speech, decides when a user turn has ended, keeps the conversation, cancels a reply when the user interrupts, and synthesizes sentence by sentence.
+A compatible `openai_realtime` server always needs a key variable. If your server checks no key, export any non-empty value.
 
-The recognizer and synthesizer speak a [small HTTP interface](protocols/cascade.md#speech-servers) with four routes. If your services have another interface, put a thin wrapper in front of them. This release does not contain a server for it.
+## Write the model profile
 
-Install the [local speech detector](quickstart.md#2-install) for `cascade` and `omni` with `uv sync --python 3.12 --extra cascade`.
+Copy the template of your protocol and edit it:
 
-### Audio-input LLM
+```bash
+cp configs/examples/openai_realtime.yaml model.yaml
+```
 
-The chat model hears the user: each user turn is added to the conversation as audio. Everything else is the cascade's reference agent. The recognizer is still called, but its transcripts are only recorded; they never reach the model. See [`omni`](protocols/omni.md).
-
-## Reference agents, and what their scores mean
-
-`cascade` and `omni` are **reference agents provided by the benchmark**. Their score describes your model *and* the reference agent *and* the speech services, as one system. Keep that in mind in two situations:
-
-- **Comparing two models.** Use the same protocol, the same speech services and the same settings for both. Then the difference can be put down to the model.
-- **Comparing cascade with audio input.** A difference between the two cannot be attributed to a single component, because several change at once. In the paper, Cascade used Qwen3-ASR-1.7B, Qwen3.8-27B and Qwen3-TTS-12Hz-1.7B-Base. Its Omni system used Qwen3-Omni-30B-A3B-Instruct with the same synthesizer. The two differ in the language model, its size and the way speech reaches it.
-
-In a report, name all parts: the chat model, the recognizer, the synthesizer and the protocol.
-
-## The model profile
-
-YAML or JSON. One flat mapping, the same shape for every protocol:
+The profile is YAML or JSON. It is one flat mapping with the same shape for every protocol:
 
 ```yaml
 name: my-model                    # optional: the label reports use (default: the model id)
@@ -78,11 +73,106 @@ output_voice: default             # any further field is an option of the protoc
 - Every field except `name` and `item_cost_cap_usd` is checked by the protocol. An unknown field is an error, and the message names the fields the protocol accepts.
 - `api_key_env` is the name of a variable, never the key. The key is read when a session starts and is not written to any file of a run. Without the field, the protocol reads its default variable; `duplexcua doctor` says which.
 - `headers` are stored with the run, in `plan.json`. Do not put secrets there.
-- There is no list of approved models or hosts. What the benchmark cannot know, for example the price of a model, is reported as unknown. One exception: `openai_realtime` *without* an `endpoint` accepts only models whose price is built in.
+- There is no list of approved models or hosts. What the benchmark cannot know, for example the price of a model, is reported as unknown.
 - `item_cost_cap_usd` is accepted only by `openai_realtime` without an `endpoint`, the one case with known prices. It changes what is scored: see [limits](running.md#limits-and-the-ledger). Limits for a whole run are options of `duplexcua run`, not fields of the profile.
-- The example profiles do not run as they are. A profile that still points at a `*.example` host is refused.
+- The templates do not run as they are. A profile that still points at a `*.example` host is refused.
 
-Options by protocol:
+## Before you use a hosted provider
+
+The agent receives the user's speech, instructions, the tool list and the text of the pages it visits. Use a hosted provider only if it protects these inputs, limits processing to the trial, prohibits training and independent reuse, and deletes the inputs when processing ends. See the [dataset license summary](data.md#license-in-plain-words).
+
+## Check the connection
+
+```bash
+export MY_MODEL_API_KEY=...
+uv run duplexcua doctor --model model.yaml
+```
+
+The check opens one session, offers one harmless tool and closes the session. It sends no audio, no page and no task text. Your provider may still bill the connection. `--no-probe` checks the file and the key variable only.
+
+`doctor` prints one line per check, and a `FAIL` line says what to do:
+
+```text
+FAIL     model endpoint  the server refused the credentials (authentication, permission or quota)
+                         -> Check the endpoint, the model id and the key in the profile; ...
+```
+
+If the check fails, its message says how far it got: no connection at all (address, network or proxy), an HTTP status from the server (address, model ID or key), or refused credentials (key, permission, balance or spending limit).
+
+A passing check shows that the session can be set up. It does not exercise a tool call. For `cascade` and `omni` it asks the speech server for its description and the chat server for its model list; it sends no chat request and no audio. Run one item to test the whole path.
+
+## Through an API relay
+
+A relay (an API gateway that resells access to several providers under one key) works when it passes the provider's realtime WebSocket through unchanged. Use the provider's protocol, point `endpoint` at the relay and name the variable that holds the relay's key:
+
+```yaml
+# OpenAI Realtime through a relay
+name: relay-gpt-realtime
+protocol: openai_realtime
+model: gpt-realtime-2.1
+endpoint: wss://relay.example/v1/realtime
+api_key_env: RELAY_API_KEY
+output_voice: marin
+```
+
+```yaml
+# Gemini Live through a relay that keeps Google's path
+name: relay-gemini-live
+protocol: gemini_live
+model: gemini-4-live
+endpoint: wss://relay.example/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent
+api_key_env: RELAY_API_KEY
+```
+
+Three things differ between relays, and their documentation is the place to look:
+
+- **Whether the realtime interface is relayed at all.** Many relays offer a provider's text models but not its realtime voice interface, and a model that appears in a relay's list can still be unavailable. `doctor --model` tells you in a few seconds.
+- **How the key is sent.** The default is `Authorization: Bearer` for `openai_realtime` and the bare key in `x-goog-api-key` for `gemini_live`. Change it with `auth_header` and `auth_format`.
+- **Whether the relay wants the model outside the protocol.** `endpoint` takes no query string. A relay that reads the model from a request header can be given one with `headers`. Do not put secrets there: the profile is stored with the run.
+
+A relay is a further party that sees the trial's inputs. [The conditions for a hosted provider](#before-you-use-a-hosted-provider) apply to it too. Name the relay with your results: it can change limits, timeouts and the handling of long sessions.
+
+The judge can use a relay in the same way, because it only needs OpenAI-compatible chat completions: set `endpoint` to the relay's base address, for example `https://relay.example/v1`.
+
+## Behind a proxy
+
+Connections to the model follow the proxy setting of the host: the `HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` environment variables, and without them the system proxy of macOS or Windows. So do the dataset download and the judge. Loopback addresses are never proxied, so a model server on the same host is reached directly.
+
+The proxy must be an HTTP proxy. If the setting names a SOCKS proxy, the connection is refused with a message that says so; export `HTTPS_PROXY` with the proxy's `http://` address. This applies to the realtime protocols. The speech and chat servers of `cascade` and `omni` are reached directly.
+
+## Cascade and audio-input models
+
+For `cascade` you provide three services: an OpenAI-compatible chat server with tool calling, a speech recognizer and a speech synthesizer. The benchmark supplies the reference agent that connects them. It detects speech, decides when a user turn has ended, keeps the conversation, cancels a reply when the user interrupts, and synthesizes sentence by sentence.
+
+The recognizer and synthesizer speak a [small HTTP interface](protocols/cascade.md#speech-servers) with four routes. A key for a hosted speech service is not enough: put a thin wrapper with these routes in front of your services. This release does not contain such a server.
+
+With `omni` the chat model hears the user: each user turn is added to the conversation as audio. Everything else is the cascade's reference agent. The recognizer is still called, but its transcripts are only recorded; they never reach the model. See [`omni`](protocols/omni.md).
+
+Install the local speech detector for both with `uv sync --python 3.12 --extra cascade`. The detector package pulls in PyTorch, which takes several gigabytes on Linux, although only its ONNX model file is used. To save the space, run these two commands after the base installation instead:
+
+```bash
+uv pip install onnxruntime
+uv pip install --no-deps silero-vad
+```
+
+### What their scores mean
+
+`cascade` and `omni` are **reference agents provided by the benchmark**. Their score describes your model *and* the reference agent *and* the speech services, as one system. Keep that in mind in two situations:
+
+- **Comparing two models.** Use the same protocol, the same speech services and the same settings for both. Then the difference can be put down to the model.
+- **Comparing cascade with audio input.** A difference between the two cannot be attributed to a single component, because several change at once. In the paper, Cascade used Qwen3-ASR-1.7B, Qwen3.8-27B and Qwen3-TTS-12Hz-1.7B-Base. Its Omni system used Qwen3-Omni-30B-A3B-Instruct with the same synthesizer. The two differ in the language model, its size and the way speech reaches it.
+
+In a report, name all parts: the chat model, the recognizer, the synthesizer and the protocol.
+
+## An agent with its own planner
+
+Put a server in front of your agent that speaks a supported protocol, usually the [OpenAI Realtime format](protocols/openai_realtime.md). The benchmark then sees one realtime session, and what happens behind it is yours. Three things to know:
+
+- **Every computer action must be a benchmark tool call.** The agent may plan in its own terms, but each click, entry or navigation has to be issued as one of the supplied tools. The trial ends when the agent calls `finish_task` or the runner ends it.
+- **Do not go quiet after a finished response.** If a response ends without a tool call and the agent then stays silent for 3 seconds, the simulated user speaks a [reminder](concepts.md#reminders). That costs autonomy, and the third such turn in a row ends the trial. Keep the response open while the planner works, or end it with a tool call.
+- **Say what you changed.** The benchmark sends its instructions at the start of the session, but it cannot see whether your server passes them on. The report does not record a replaced or extended prompt. When you report results, describe the planner and the models, and state whether the benchmark's instructions were used unchanged. A result with changed instructions is a separate condition and should not be placed beside the paper's table without that note.
+
+## Options by protocol
 
 | Protocol | Options |
 | --- | --- |
@@ -97,21 +187,6 @@ Options by protocol:
 
 `api_key_env`, `auth_header`, `auth_format` and `headers` work with every protocol that sends a key.
 
-## Check before you run
-
-```bash
-export MY_MODEL_API_KEY=...
-uv run duplexcua doctor --model model.yaml
-```
-
-The model check opens one session, offers one harmless tool and closes the session. It sends no audio, no page and no task text. Your provider may still bill the connection. `--no-probe` checks the file and the key variable only.
-
-## What is sent to your model
-
-The model receives the user's speech, instructions, the tool list and the text of the pages the agent visits. Use a hosted provider only if it protects these inputs, limits processing to the trial, prohibits training and independent reuse, and deletes the inputs when processing ends. See the [dataset license summary](data.md#license-in-plain-words).
-
 ## Your protocol is not in the list
 
-Write an adapter: one class that implements the agent session interface. [Extending](extending.md#add-a-protocol) shows how. Before you do, check whether a small proxy in front of your server can offer the OpenAI Realtime format; that needs no change to the benchmark.
-
-Version 1.1.1 supports agents that use the benchmark's tools. It does not expose a network interface for agents that control the computer through their own tools.
+First check whether a small proxy in front of your server can offer the OpenAI Realtime format; that needs no change to the benchmark. Otherwise write an adapter: one class that implements the agent session interface. [Extending](extending.md#add-a-protocol) shows how.

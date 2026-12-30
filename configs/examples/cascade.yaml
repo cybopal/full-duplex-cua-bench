@@ -1,6 +1,6 @@
 # A text model with tools behind speech recognition and speech synthesis (a cascade). You provide three
 # services: an OpenAI-compatible chat-completions server, a speech recogniser and a speech synthesiser.
-# Their wire contract is described in docs/protocols/cascade.md. Needs: pip install "duplexcua[cascade]"
+# Their wire contract is described in docs/protocols/cascade.md. Needs: uv sync --python 3.12 --extra cascade
 name: my-cascade
 protocol: cascade
 model: your-chat-model-id

@@ -21,7 +21,7 @@ The tests use invented tasks and scripted servers. They need no dataset, no Dock
 
 ## Add a protocol
 
-The interfaces are in one package, `duplexcua.api`. It imports nothing from the rest of `duplexcua`, documents every type, and is the surface that stays stable. For a system under test it is `duplexcua/api/agent.py`. One `AgentSession` handles one trial:
+The interfaces are in one package, `duplexcua.api`. It imports nothing from the rest of `duplexcua`, documents every type, and is the surface that stays stable. For an agent it is `duplexcua/api/agent.py`. One `AgentSession` handles one trial:
 
 | Method | Purpose |
 | --- | --- |
@@ -79,6 +79,28 @@ Then:
 3. Add `docs/protocols/my_protocol.md`: what a server must send and accept.
 4. Test against a scripted server. `tests/runtime/` has one such test per protocol.
 5. Check the connection with `uv run duplexcua doctor --model my_model.yaml`, then try a few items.
+
+### One adapter, two platforms
+
+You write the adapter once. Neither platform names a protocol: each reads what the adapter declares in `SessionInfo` and chooses how to play the model's speech and how to confirm that the model heard the user.
+
+| `SessionInfo` field | It says | Used for |
+| --- | --- | --- |
+| `output_items`, `output_end` | How the model's audio is delimited: items with ids closed one by one, one piece per turn, or a continuous stream | Simulated playback |
+| `turn_detection` | Who reports that the user speaks: the server, the input transcript, or the adapter | Confirming delivery (macOS), barge-in |
+| `input_timing` | For `turn_detection="transcript"`: the clock of the transcript positions | Confirming delivery (macOS) |
+| `interruption` | Who cuts the model's speech when the user barges in | Barge-in |
+
+The Web suite has a playback rule for every combination the built-in adapters use. The macOS suite queues the user's speech and waits for proof that the model received it, so it supports fewer:
+
+| On macOS | Supported | Not yet |
+| --- | --- | --- |
+| `output_items` / `output_end` | `server` / `item_done`; `stream` / either end; `per_response` / `exhaustion` or `response_done` | `per_response` / `item_done`; `chunks` |
+| `turn_detection` | `server`; `transcript` with `input_timing` | `client` |
+
+An adapter outside these combinations still runs on Web. On macOS, `doctor --suite macos` and `run` stop before connecting and name the missing rule. Adding the rule is a change to the runner (`duplexcua/runner/link.py`, `duplexcua/runner/output/`), not to the adapter.
+
+If your protocol gives no ids to audio items or no final transcript, do not invent them in the adapter. Declare the shape (`output_items="per_response"`, for example) and the runner numbers the pieces and collects the text.
 
 Points that decide whether results are right:
 

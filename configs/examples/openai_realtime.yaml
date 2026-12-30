@@ -1,9 +1,11 @@
 # A model served through a realtime speech interface: one WebSocket that takes the user's audio, returns the
 # model's audio and carries tool calls. This example is for a server that speaks the OpenAI Realtime wire format
 # (docs/protocols/openai_realtime.md). List the protocols of your installation with: duplexcua doctor --protocols
+# For OpenAI's own service, delete the endpoint and output_voice lines and set model to gpt-realtime-2.1.
 name: my-realtime-model          # label used in reports
 protocol: openai_realtime
 model: your-model-id
 endpoint: wss://your-server.example/v1/realtime
-api_key_env: MY_MODEL_API_KEY    # the NAME of the environment variable that holds your key
+api_key_env: MY_MODEL_API_KEY    # the NAME of the environment variable that holds your key; a server that
+                                 # checks no key still needs the variable set to any non-empty value
 output_voice: default            # a voice your server offers

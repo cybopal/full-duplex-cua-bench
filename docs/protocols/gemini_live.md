@@ -70,6 +70,8 @@ faster than real time; the benchmark plays it at real time.
 
 Transcript: the `outputTranscription.text` fragments of a turn, concatenated, are its transcript.
 
+On macOS the audio of a turn is one playback item named after the turn, and its transcript is the turn's.
+
 ## Interruption
 
 The server decides. `{"serverContent": {"interrupted": true}}` means it cut the turn in progress: the
@@ -93,6 +95,10 @@ batch has a result:
 
 The model continues by itself; there is no request to continue. A tool result carries the page state as text;
 earlier results stay in the model's context unchanged.
+
+**The context only grows.** The protocol has no message that deletes or replaces an earlier turn, so every tool result, with its page state, stays in the context. This differs from `openai_realtime` and `grok`, where only the newest page state is kept. In long trials the context reaches the model's limit; the service then drops the oldest content without a notice, and the user's first spoken request can be among it. macOS trials are the more exposed, because their page states are larger. The benchmark does not work around it: the behaviour is the service's own, and the published results include it.
+
+The growth also sets the cost. Every model turn is billed for the whole context it reads, and a trial has tens of turns, so one trial can use several million input tokens although it lasts two minutes. In five macOS trials run for this version, a trial used between one and eight million input tokens. Run a few items and read your provider's usage before you start a full suite.
 
 `{"toolCallCancellation": {"ids": ["call_1"]}}` withdraws calls: one that has not started is not executed, the
 result of one that is running is not returned, and the rest of the batch is answered without them.

@@ -24,8 +24,7 @@ network.
 
 ## The usual path
 
-Run these commands from the repository root after [installing the CLI](../quickstart.md#2-install),
-[fetching the dataset](../quickstart.md#3-get-the-dataset) and preparing a [model profile](../models.md#the-model-profile).
+Run these commands from the repository root after [installing the CLI and fetching the dataset](../../README.md#quickstart) and preparing a [model profile](../models.md#write-the-model-profile).
 
 ```bash
 uv run duplexcua env pull web      # download and verify the runtime package (about 9 GB)
@@ -118,7 +117,7 @@ The date of a run can affect page content and whether some items are solvable.
 | `port ... is already in use`, `port is already allocated` | another service or deployment uses the block: choose `--base-port` |
 | `Docker cannot be reached` | start Docker, and make sure the user may run `docker version` |
 | `a deployment is already recorded` | once all runs finish, use `uv run duplexcua env down web`, then deploy again |
-| `reports interface version ...` | Update your checkout, repeat the [installation step](../quickstart.md#2-install) for your protocol, then run `uv run duplexcua env pull web` |
+| `reports interface version ...` | Update your checkout, repeat the [installation step](../../README.md#quickstart) for your protocol, then run `uv run duplexcua env pull web` |
 | an application is `not ready` | `docker ps --filter name=duplexcua-run-` and `docker logs <container>`, then `uv run duplexcua env reset web --apps <app>` |
 | the browser container does not start | the error quotes its log. The user needs permission to run Docker, and the run directory must be on a file system Docker can mount |
 | Travel fails to install | it needs access to `codeload.github.com` once |

@@ -1,14 +1,20 @@
 # Roadmap
 
+## Planned
+
+- **Cascade and Omni on macOS.** The paper reports macOS results for both. The public runtime runs them on Web only, so those macOS results cannot yet be reproduced with it.
+- **Nemotron on macOS.** `nemotron` runs on Web only.
+- **Proxy support for the speech and chat servers** of `cascade` and `omni`. Only the realtime protocols [follow the host's proxy setting](models.md#behind-a-proxy).
+
 ## Future directions
 
-- Connect agents that use their own computer tools through a network version of the [agent session interface](extending.md#add-a-protocol).
+- Evaluate agents that use their own computer tools. This needs a way for the agent to report its actions and changes to the scoring rules that read tool calls, in addition to a network version of the [agent session interface](extending.md#add-a-protocol).
 - Evaluate finished products through their own interfaces using the recording protocol from Section 5 of the paper.
 - Check saved Web application state offline. Web final-state checks run once against the live application.
 
 ## Known gaps
 
-- **Parallel trials.** A run executes one trial at a time. To run independent applications in parallel, [start several runs and merge them](quickstart.md#run-several-trials-at-the-same-time).
+- **Parallel trials.** A run executes one trial at a time. To run independent applications in parallel, [start several runs and merge them](running.md#run-several-trials-at-the-same-time).
 - **Memory.** Allow an estimated 11 GB for a full Web deployment and one trial. Actual requirements depend on the applications you start.
 - **Date-sensitive content.** Shop vouchers expire after 2027-12-31, and the month in which a trial runs affects navigation in the Nextcloud calendar. See [Web limitations](environments/web.md#known-limitations) for the affected items.
 

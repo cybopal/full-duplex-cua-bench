@@ -1,6 +1,6 @@
 # Running
 
-Run commands from the repository root after [installation](quickstart.md#2-install). The table abbreviates `uv run duplexcua` to `duplexcua`. For example, use `uv run duplexcua run --help` to list the options for a run.
+Run commands from the repository root after [installation](../README.md#quickstart). The table abbreviates `uv run duplexcua` to `duplexcua`. For example, use `uv run duplexcua run --help` to list the options for a run.
 
 ## Commands
 
@@ -10,6 +10,7 @@ Run commands from the repository root after [installation](quickstart.md#2-insta
 | Use a dataset directory you already have | `duplexcua fetch --from DIR` |
 | List items, show one | `duplexcua tasks list [--suite S] [--lang L] [--tasks SPEC]`, `duplexcua tasks show ITEM` |
 | Get, start, inspect, reset and remove the applications | `duplexcua env pull web`, `env up web`, `env status web`, `env reset web`, `env down web` |
+| Get and prepare the macOS virtual machine | `duplexcua env pull macos`, `env up macos`, `env status macos` |
 | Check the host, a model profile and a judge profile | `duplexcua doctor [--model FILE] [--judge FILE] [--no-probe]` |
 | Run trials and score them | `duplexcua run --model FILE --tasks SPEC [--lang en\|zh] [--voice human\|synthetic] [--judge FILE] [--out DIR]` |
 | Continue a run | the same command with `--out DIR --resume` |
@@ -55,9 +56,81 @@ Run commands from the repository root after [installation](quickstart.md#2-insta
 | 70 | A defect in `duplexcua` |
 | 130 | Interrupted |
 
+## Reading the output
+
+The [README](../README.md#quickstart) ends with a run of the ten `quickstart` items. This is what it prints.
+
+```bash
+uv run duplexcua run --model model.yaml --tasks quickstart
+```
+
+```text
+Deploying 10 application(s) for this run: answer, dining, finance, ...
+Run directory: runs/web-my-realtime-model-en-20270101-120000
+10 item(s), en, human voice, model my-realtime-model (openai_realtime)
+[1/10] answer-01-A-background: running
+[1/10] answer-01-A-background: completed (terminate); so far 74 s connected
+...
+Trials: 10 completed, 0 without a result, 0 skipped, 0 not started
+```
+
+The word in brackets says how the trial ended. It is not a verdict: `completed (timeout)` is a valid trial that ran out of time. The [end reasons](#how-a-trial-can-end) are listed below.
+
+The run is then scored and the report is printed. Print it again with `uv run duplexcua report`. Without a run directory, `score` and `report` use the newest run started from the current directory without `--out`.
+
+Here is an example with illustrative numbers. `SUBSET` means you ran only part of the suite. In this example, all ten trials finished, but one verdict still needs a judge.
+
+```text
+DuplexCUA-Bench report for runs/web-my-realtime-model-en-20270101-120000
+  suite web, language en, human voice; system my-realtime-model (openai_realtime, model your-model-id)
+  10 items planned: 10 with a result, 0 with failed attempts only, 0 not run
+  used: 1130 s connected (all attempts)
+  SUBSET: 10 of 421 items in this suite and language.
+
+INCOMPLETE - these are not benchmark results. What can be said so far:
+  Task success              40.0%
+  Action adjustment        open
+  Responsiveness            33.3% to 66.7%
+  Interaction selectivity  open
+  Autonomy                 open
+...
+Status: incomplete
+  - 1 of 10 scored items waits for the judge: which action was the first response to the new request (1 item).
+```
+
+The quickstart checks your setup. If the report lists questions waiting for a judge, [score the run again with a judge](scoring.md#the-judge); to have it scored at once, add `--judge judge.yaml` to `run`. Even after judging, action adjustment and interaction selectivity show `n/a` because these ten items lack the coverage those metrics require. Use the [full suite](#run-a-full-suite) to compare systems.
+
+## Run a full suite
+
+Start the applications once, so that they are not deployed again for every run:
+
+```bash
+uv run duplexcua env up web
+uv run duplexcua env status web
+uv run duplexcua run --model model.yaml --tasks all --lang en --voice human \
+    --judge judge.yaml --out runs/my-model-en-human
+uv run duplexcua env down web
+```
+
+- **Languages and voices.** `--lang en|zh` and `--voice human|synthetic` select one of four conditions. Each run covers one.
+- **Time.** Allow about 1.6 to 2.3 minutes per item including resets, or roughly 11 to 16 hours for 421 items in sequence.
+- **Cost.** Every item is one session with your model, and more if an attempt has to be repeated.
+- **Limits.** Set a run budget with `--max-connection-seconds N` or, where prices are known, `--max-cost-usd N`. If the run stops at that limit, you can [continue it](#limits-and-the-ledger) with a higher one.
+
+## Continue a run
+
+A run that was interrupted, or stopped because of a quota or a limit, continues with the same arguments, the same `--out` and `--resume`:
+
+```bash
+uv run duplexcua run --model model.yaml --tasks all --lang en --voice human \
+    --judge judge.yaml --out runs/my-model-en-human --resume
+```
+
+`--resume` skips items with a result and those that have used all [three counted attempts](#attempts). It continues the remaining items within the original limit. If the model profile, dataset, environment or item selection changed, the command names the difference and does not start.
+
 ## Attempts
 
-Each Web item allows **three counted attempts in total**, including any attempts after `--resume`. The failure type determines when the next attempt can start.
+Each item, on Web and on macOS, allows **three counted attempts in total**, including any attempts after `--resume`. The failure type determines when the next attempt can start.
 
 | Kind | Example | What happens |
 | --- | --- | --- |
@@ -94,16 +167,30 @@ uv run duplexcua run --model model.yaml --tasks all --max-cost-usd 50           
 
 These limits do not replace a spending limit at your provider: other costs, for example of a cascade's servers or of the judge, are not known here.
 
-## Merging runs
+## Run several trials at the same time
 
-Runs of one system with different items can be combined into one result, for example one run per application:
+One `duplexcua run` runs one trial at a time. To use more of a host, deploy once, start several runs with different applications, merge them and score the result:
 
 ```bash
-uv run duplexcua merge runs/par/gitea runs/par/mail runs/par/shop --out runs/my-model
+uv run duplexcua env up web
+uv run duplexcua run --model model.yaml --tasks app:gitea,app:moodle --no-score --out runs/par/a &
+uv run duplexcua run --model model.yaml --tasks app:mail,app:shop    --no-score --out runs/par/b &
+wait
+uv run duplexcua env down web
+
+uv run duplexcua merge runs/par/a runs/par/b --out runs/my-model
 uv run duplexcua score runs/my-model --judge judge.yaml
 ```
 
-The merged directory is a run directory like any other. Its trials are hard links to the originals (copies on another file system), and the originals are only read. Stored judge answers come along. `merged_from` in its `plan.json` names the runs, the digests of their plans and the items taken from each.
+For a full suite, give every one of the fifteen applications to exactly one run. `uv run duplexcua tasks list` shows them. Things to know:
+
+- **Runs on one deployment never use the same application at the same time.** Two runs that both need it wait for each other, so divide by application, not by item.
+- **The conditions must be equal**: same model profile, language, voice, dataset and environment package. [Merging runs](#merging-runs) has the rules. Do not average the percentages of separate reports.
+- **Load changes timing.** Response times suffer when the host, your model server or your rate limit is overloaded. Start with two runs and compare.
+
+## Merging runs
+
+`duplexcua merge` combines runs of one system with different items into one result, as in the example above. The merged directory is a run directory like any other. Its trials are hard links to the originals (copies on another file system), and the originals are only read. Stored judge answers come along. `merged_from` in its `plan.json` names the runs, the digests of their plans and the items taken from each.
 
 - **Same conditions.** Suite, language and voice must be equal. So must the model profile, the protocol, the platform profile with the cost cap, the dataset, the environment package, the voice assignment and the version of `duplexcua`. Otherwise the command names what differs and stops. `--allow-mismatch` merges in spite of a difference in the second group, writes it to the plan (`merge_mismatch`), and the report shows a warning.
 - **An item in several runs** is refused unless you say which trial counts: `--prefer first` takes the run named first, `--prefer latest` the trial that started last. A run with a result for the item always goes before one without. Choose the rule before you look at the results.
@@ -207,3 +294,22 @@ A **platform profile** holds every number of the trial protocol. They are part o
 Further fixed values of the Web environment: the application state is read once per second; a page text is cut at 40,000 characters; the browser window is 1280 x 800; a background voice plays 10 dB below the opening speech.
 
 Some protocols vary a rule because their service works differently. For example, not every service lets the benchmark shorten its context or cancel a response. Their protocol pages say so.
+
+## Troubleshooting
+
+| Symptom | What to do |
+| --- | --- |
+| `... is a gated repository and this account has no access yet` | Accept the terms on the dataset page, then run `uv run hf auth login` with the same account |
+| `... file(s) missing and ... changed` after `fetch` | Repeat `uv run duplexcua fetch` with the same revision and suite options |
+| `This looks like an earlier dataset layout` | The revision does not belong to this version of `duplexcua`; fetch the matching one |
+| `still points at a placeholder host` | Replace the `*.example` address in the model profile |
+| `the environment variable ... is not set` | Export the key under the name the profile gives in `api_key_env` |
+| `No Web environment package on this host yet` | `uv run duplexcua env pull web` |
+| `the selected items need application(s) that are not deployed` | Once all runs on this deployment finish, run `uv run duplexcua env down web` followed by `uv run duplexcua env up web` |
+| `all predefined address pools have been fully subnetted`, `port is already allocated`, an application is `not ready` | See [Web environment](environments/web.md#troubleshooting) |
+| An item is reported `without a result` | Read `reasons` in `trials/<item>/attempts/<n>/failure.json`. Use `--resume` only if [attempts remain](#attempts) |
+| `Docker cannot be reached` | Start Docker, and make sure your user may run `docker version` |
+| `port ... is already in use` | Add `--base-port` with the value the message suggests |
+| `the judge refused the request (HTTP 400)` | The server may not accept a [fixed request setting](scoring.md#what-the-endpoint-must-accept) |
+| The run stops with `run budget exhausted` | It reached a limit you set: [continue it](#limits-and-the-ledger) with a higher one |
+| `internal error: ...` | Run the command again as `uv run duplexcua --debug ...` and [report it](../CONTRIBUTING.md#report-a-problem) |

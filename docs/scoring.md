@@ -188,6 +188,8 @@ revision. A metric over a subset of items describes that subset only.
 
 ## Comparing results across versions
 
+Compare results only between runs of the same version of `duplexcua`. A new version can change how trials run, and its results then do not line up with earlier ones, including the paper's.
+
 Check `plan.json` for the version that ran the trials and `scores/scoring.json` for the version that scored them.
 Two runs with the same version number can use different commits. Compare the recorded commits when available,
 along with the [dataset and environment revisions](roadmap.md#reproducibility).

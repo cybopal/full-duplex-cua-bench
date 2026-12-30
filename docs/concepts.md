@@ -4,7 +4,7 @@
 
 | Term | Meaning |
 | --- | --- |
-| **System under test** | What you evaluate: a model, or a model together with a reference agent |
+| **Agent** | What you evaluate: a model, a system with its own planner, or a model together with a reference agent |
 | **Item** | One test case: a task in an application, what the user says and when, and what must be true at the end |
 | **Control item** | The uninterrupted version of a task. The other items of the same task are variants of it |
 | **Interjection** | What the user says while the agent is already working. An item has at most one |

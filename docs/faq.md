@@ -40,17 +40,17 @@ GPT-6.1-Terra if you want to be close to the paper. Otherwise any capable model 
 
 ## What does a run cost?
 
-A full Web run in one language has 421 items. Budget for about one to four minutes of audio in each direction per session, plus page texts of up to 40,000 characters after each action. [Retries](running.md#attempts) and judge requests can add to the cost. Try the ten quickstart items first and look at the usage your provider reports.
+A full Web run in one language has 421 items. Budget for about one to four minutes of audio in each direction per session, plus page texts of up to 40,000 characters after each action. [Retries](running.md#attempts) and judge requests can add to the cost. Try the ten quickstart items first and look at the usage your provider reports. Protocols that keep every page in the context cost far more per item than the audio suggests; see [Gemini Live](protocols/gemini_live.md#tool-calls).
 
 To limit the entire run, use [`--max-connection-seconds` or `--max-cost-usd`](running.md#limits-and-the-ledger) where supported. The progress lines and the report show what the run has used.
 
 ## How long does it take?
 
-Allow about 1.6 to 2.3 minutes per Web item, or roughly 11 to 16 hours for a full language when running sequentially. You can [run applications in parallel](quickstart.md#run-several-trials-at-the-same-time) and merge the runs into one result.
+Allow about 1.6 to 2.3 minutes per Web item, or roughly 11 to 16 hours for a full language when running sequentially. You can [run applications in parallel](running.md#run-several-trials-at-the-same-time) and merge the runs into one result.
 
 ## Can I run it on a Mac, on Windows or on ARM?
 
-The Web suite requires a Linux amd64 host. The [macOS suite](environments/macos.md) runs on a dedicated Apple silicon Mac with macOS 26 and Lume 0.9.0. You can also list items, check a model profile and score saved runs on a Mac. Windows hosts are unsupported.
+The Web suite requires a Linux amd64 host. The [macOS suite](environments/macos.md) runs on a dedicated Apple silicon Mac with macOS 26 or later and Lume 0.9.0. You can also list items, check a model profile and score saved runs on a Mac. Windows hosts are unsupported.
 
 ## Which macOS items can I run?
 
@@ -70,11 +70,11 @@ No. The dataset license forbids both.
 
 ## Can I evaluate my own agent, not only a model?
 
-Yes, if your agent accepts realtime speech and can use the benchmark's tools through a [supported protocol](models.md#realtime-speech-interface). Support for agents that control the computer through their own tools is on the [roadmap](roadmap.md).
+Yes, if your agent takes streaming audio, replies with audio, reads pages as text and performs every computer action through the benchmark's tools. It connects through a [supported protocol](models.md#choose-a-protocol), and your own planner may [run behind that interface](models.md#an-agent-with-its-own-planner). Agents that need screenshots or control the computer through their own tools are not supported; see the [roadmap](roadmap.md).
 
 ## Cascade scored higher than audio input. Is hearing the audio worse?
 
-You cannot conclude that. The two reference systems differ in several components at once. See [reference agents](models.md#reference-agents-and-what-their-scores-mean).
+You cannot conclude that. The two reference agents differ in several components at once. See [what their scores mean](models.md#what-their-scores-mean).
 
 ## How do I report a problem without leaking items?
 

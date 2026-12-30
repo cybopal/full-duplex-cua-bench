@@ -5,7 +5,7 @@ The task definitions, expected values and recordings are distributed separately 
 ## Get it
 
 1. Open the dataset page, read the license and accept the terms with your Hugging Face account.
-2. Run `uv run hf auth login` on the host or set `HF_TOKEN`.
+2. Run `uv run hf auth login` on the host or set `HF_TOKEN`. A fine-grained token needs the permission "Read access to contents of all public gated repos you can access"; without it the download is refused with HTTP 403.
 3. Choose one download command from the repository root.
 
 ```bash
@@ -61,7 +61,7 @@ You do not need to know this layout to run the benchmark. `uv run duplexcua task
 
 English and Chinese Web items share the same IDs. Use the item ID to identify a task in code, reports and issues. For public issues and pull requests in this repository, follow the [contribution guidelines](../CONTRIBUTING.md#do-not-post-benchmark-content) and omit task content.
 
-**Keep the item files private.** Give the system under test only the inputs the benchmark sends it.
+**Keep the item files private.** Give the agent only the inputs the benchmark sends it.
 
 ### Voices
 

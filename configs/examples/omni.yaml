@@ -1,7 +1,7 @@
 # A language model that takes the user's speech as audio input and answers in text with tool calls; its answers
 # are spoken by a speech synthesiser. You provide an OpenAI-compatible chat-completions server that accepts
 # audio content parts, a speech synthesiser, and a speech recogniser that is used for diagnostics only.
-# See docs/protocols/omni.md. Needs: pip install "duplexcua[cascade]"
+# See docs/protocols/omni.md. Needs: uv sync --python 3.12 --extra cascade
 name: my-audio-llm
 protocol: omni
 model: your-audio-model-id

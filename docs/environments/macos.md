@@ -18,7 +18,7 @@ In the paper's macOS experiments, the agent read the accessibility tree of a vir
 | [Trace format](../trace.md) and [final state](../running.md#final_statejson) | Defined, including the parts only macOS uses |
 | Results of the paper | In the dataset: `results/` |
 
-[Install the benchmark](../quickstart.md#2-install) and accept the terms on the [dataset page](https://huggingface.co/datasets/cybopal/full-duplex-cua-bench). From the repository root, sign in, fetch the data and list the macOS items.
+[Install the benchmark](../../README.md#quickstart) and accept the terms on the [dataset page](https://huggingface.co/datasets/cybopal/full-duplex-cua-bench). From the repository root, sign in, fetch the data and list the macOS items.
 
 ```bash
 uv run hf auth login
@@ -30,7 +30,7 @@ uv run duplexcua tasks list --suite macos
 
 Download `lume-0.9.0-darwin-arm64.pkg.tar.gz` from the [Lume 0.9.0 release](https://github.com/trycua/cua/releases/tag/lume-v0.9.0). Extract the archive, open the installer package and follow its prompts. Check that `lume --version` prints `0.9.0`.
 
-Use a dedicated Apple silicon Mac running macOS 26 with Lume 0.9.0 and APFS. Leave at least 80 GiB
+Use a dedicated Apple silicon Mac running macOS 26 or later with Lume 0.9.0 and APFS. Leave at least 80 GiB
 free after downloading the 22.89 GB [Lume archive](https://huggingface.co/datasets/cybopal/full-duplex-cua-bench-macos-lume).
 The 80 GiB check applies to the initial import. Keep room for disposable clones and trial output during evaluation.
 The guest runs macOS Sequoia 15.6.1. Keep the imported image, deployment record and SSH identities private.
@@ -70,7 +70,7 @@ and termination. It then disposes of the clone.
 
 ## Running a scored trial
 
-The macOS runtime accepts `openai_realtime`, `qwen_realtime`, `grok`, `qwen_live`, `delegating_realtime` and `seeduplex`. Other protocols lack the audio delivery information required by this runtime. Use one trial at a time on the Mac.
+The macOS runtime accepts `openai_realtime`, `qwen_realtime`, `grok`, `qwen_live`, `delegating_realtime`, `seeduplex` and `gemini_live`. It does not yet run `cascade`, `omni` and `nemotron`: the runtime has no playback and delivery rules for the way these three delimit speech ([what a protocol must declare](../extending.md#one-adapter-two-platforms)). The paper reports macOS results for Cascade and Omni, obtained with the original implementation. Running both on macOS with this runtime is [planned](../roadmap.md#planned). Use one trial at a time on the Mac.
 
 List the supported items before choosing one. Configure a [model profile](../models.md) and set its API key. The example uses a Qwen Realtime profile saved as `model.yaml` and one English Stickies item with recorded speech. Running the trial connects to your model and can incur charges.
 
@@ -81,6 +81,10 @@ uv run duplexcua report runs/mac-check
 ```
 
 Use `--voice synthetic` for the synthetic track. To run every supported item, use `--tasks supported` with a new output directory. The CLI checks the selection before starting any trials. If an explicit list or `--tasks all` includes an unsupported item, the command identifies the problem and stops. Report the selected IDs, dataset revision, voice track and item count with your results. Subset scores cannot be compared directly with whole-suite scores.
+
+**Time.** A trial ends at the latest after 600 s. Cloning the virtual machine before it and collecting the state after it add about a minute. In the trials run for this version, most ended within two to five minutes; `stop` items often run to the limit, because the agent is expected to stay idle.
+
+**Repeated attempts.** A guard inside the virtual machine watches the application during the trial. If its record has a gap, for example because macOS failed to answer an accessibility read, the attempt is invalid: the progress line says `attempt 1 of 3 gave no result (final collection: ...), trying again`, and the item is tried again, up to [three attempts](../running.md#attempts). The model session of the invalid attempt has been used and may be billed.
 
 If a spoken answer needs a judge, [configure a judge](../scoring.md#the-judge) and run `uv run duplexcua score runs/mac-check --judge judge.yaml`. To continue an interrupted batch, repeat the original run command with `--resume` and the same output directory.
 
@@ -99,6 +103,7 @@ If the host shut down during cloning and no disk identity was recorded, inspect 
 | World | Shared applications in containers, reset before each trial | One disposable virtual machine per trial |
 | Interjections depend on | Page and application state | Steps and operations of the agent |
 | Reminders | After 3 s of quiet, spoken 1 s later. A third idle turn ends the trial | After 4 s of inactivity, at most two. None after a stop or undo request |
+| Time limit | 180 s by default, up to 360 s for some items | 600 s |
 | Final checks | On the live application, at the end of the trial | During scoring, from the collected state |
 | Start page given to the model | Yes | No. The agent has to look first |
 

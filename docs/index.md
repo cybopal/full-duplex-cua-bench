@@ -1,13 +1,12 @@
 # Documentation
 
-Start with the [quickstart](quickstart.md). Read [concepts](concepts.md) when you want to know what a trial does and what the numbers mean.
+Start with the [quickstart in the README](../README.md#quickstart). Read [concepts](concepts.md) when you want to know what a trial does and what the numbers mean.
 
 | Page | Read it to |
 | --- | --- |
-| [Quickstart](quickstart.md) | Install, run ten tasks, run a full suite, resume, run in parallel, solve common problems |
 | [Concepts](concepts.md) | Understand a trial: the simulated user, triggers, reminders, how a trial ends, what is recorded, how it is scored |
-| [Your model](models.md) | Connect a system under test; write a model profile; choose a protocol |
-| [Running](running.md) | Look up commands, the run directory, exit codes, limits, merging runs and the constants of a trial |
+| [Your agent](models.md) | See what can be evaluated; choose a protocol; write a model profile |
+| [Running](running.md) | Read the output of a run; run a full suite, resume, run in parallel; look up commands, the run directory, exit codes, limits and the constants of a trial; solve common problems |
 | [Scoring](scoring.md) | Configure the judge; look up the rules and metrics; see how results relate to the paper |
 | [Data](data.md) | See what the dataset contains, what its license allows and how it is verified |
 | [Web environment](environments/web.md) | Deploy the applications; known limitations |

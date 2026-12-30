@@ -11,7 +11,7 @@
 [![Browser Docker](https://img.shields.io/badge/Browser-Docker-1964c7?style=for-the-badge&logo=docker&logoColor=white)](https://huggingface.co/datasets/cybopal/full-duplex-cua-bench-browser-docker)
 [![macOS Lume](https://img.shields.io/badge/macOS-Lume-183047?style=for-the-badge&logo=apple&logoColor=white)](https://huggingface.co/datasets/cybopal/full-duplex-cua-bench-macos-lume)
 
-[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab?logo=python&logoColor=white)](docs/quickstart.md#2-install)
+[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776ab?logo=python&logoColor=white)](#快速开始)
 [![Code License Apache-2.0](https://img.shields.io/badge/Code%20License-Apache--2.0-2d6a4f)](LICENSE)
 
 **[项目主页](https://lab.cybopal.com/full-duplex-cua-bench)** · **[论文](https://arxiv.org/pdf/2612.32416)** · **[快速开始](#快速开始)** · **[引用](#引用)** · **[English](README.md)**
@@ -20,7 +20,7 @@
 
 **DuplexCUA-Bench 用于评测全双工语音智能体在 Web 和 macOS 应用中执行任务的能力。**
 
-Web 评测覆盖 15 款应用，421 个测试用例各有英语和普通话两个版本。macOS 评测覆盖 14 款应用，共 274 个英语测试用例。每个用例都提供真人录音和合成语音。
+每个测试用例（文档和命令行中称为 item）包含一项应用内的任务、用户说话的内容和时机，以及预期的最终状态。Web 评测覆盖 15 款应用，421 个测试用例各有英语和普通话两个版本。macOS 评测覆盖 14 款应用，共 274 个英语测试用例。每个测试用例都提供真人录音和合成语音。
 
 [查看部分测试用例 →](https://lab.cybopal.com/full-duplex-cua-bench#trajectories)
 
@@ -38,8 +38,8 @@ Web 评测覆盖 15 款应用，421 个测试用例各有英语和普通话两�
 
 | 评测套件 | 主机要求 | 磁盘空间 |
 | --- | --- | --- |
-| [Web](docs/quickstart.md#1-check-the-host) | Linux x86-64，Docker Engine 28+，Compose 2.24.4+ | 约 45 GB 可用空间 |
-| [macOS](docs/environments/macos.md#preparing-a-seed) | 搭载 Apple 芯片的专用 Mac，macOS 26，APFS，Lume 0.9.0 | 下载约 23 GB 的镜像后，仍需至少 80 GiB 可用空间 |
+| [Web](docs/environments/web.md#what-you-need) | Linux x86-64，Docker Engine 28+，Compose 2.24.4+ | 约 45 GB 可用空间 |
+| [macOS](docs/environments/macos.md#preparing-a-seed) | 搭载 Apple 芯片的专用 Mac，macOS 26 或更高版本，APFS，Lume 0.9.0 | 下载约 23 GB 的镜像后，仍需至少 80 GiB 可用空间 |
 
 我们使用 [uv](https://docs.astral.sh/uv/getting-started/installation/) 管理 Python 环境和依赖。如果还没有安装 uv，在 **Linux 或 macOS** 上都可以运行以下命令。
 
@@ -59,32 +59,34 @@ uv sync --python 3.12
 
 ### 3. 下载数据集
 
-用接受条款的账号登录。`fetch` 会下载两个套件的任务和录音，共约 1.2 GB。
+用接受条款的账号登录。如果用的是细粒度令牌（fine-grained token），需要勾选“Read access to contents of all public gated repos you can access”这一权限。`fetch` 会下载两个套件的任务和录音，共约 1.2 GB，保存到 `~/.cache/duplexcua/data`。如需更换目录，请设置 `DUPLEXCUA_DATA`。
 
 ```bash
 uv run hf auth login
 uv run duplexcua fetch
 ```
 
-### 4. 配置智能体
+### 4. 接入智能体
 
-两个套件都支持[接入自己的语音智能体](docs/faq.md#can-i-evaluate-my-own-agent-not-only-a-model)。智能体需要能接收实时音频、读取应用的无障碍树文本，并调用 DuplexCUA-Bench 提供的工具。
+智能体是你要评测的模型或系统。它需要接收流式音频、以语音回复、读取文本形式的页面，并通过评测提供的工具执行操作。你可以在这套接口[之后运行自己的规划器](docs/models.md#an-agent-with-its-own-planner)，报告结果时请加以说明。目前不支持依赖截图或使用自带电脑操作工具的智能体。
 
-请先查看 [Web](docs/models.md#realtime-speech-interface) 或 [macOS](docs/environments/macos.md#running-a-scored-trial) 支持的实时协议。如果你的智能体使用其他协议，可以[编写适配器](docs/extending.md#add-a-protocol)。
+| 你已有的系统 | 需要做的事 | 模板 |
+| --- | --- | --- |
+| 托管的实时语音 API（OpenAI、Gemini、Qwen、Grok、Seeduplex） | 填写模型 ID 和密钥 | [对应服务商](docs/models.md#realtime-protocols)的模板 |
+| 自己的语音模型或智能体 | 按 [OpenAI Realtime 格式](docs/protocols/openai_realtime.md)提供服务 | `openai_realtime.yaml` |
+| 支持工具调用的文本模型（仅限 Web） | 编写提供语音识别和语音合成的[语音服务](docs/protocols/cascade.md#speech-servers) | `cascade.yaml` |
+| 支持工具调用的音频输入模型（仅限 Web） | 编写同样的语音服务 | `omni.yaml` |
 
-Web 套件还提供[参考智能体](docs/models.md#three-access-types)，可以将文本模型接入级联系统，也可以直接接入音频输入模型。这两种方式都需要你提供语音服务，并[安装额外依赖](docs/quickstart.md#2-install)。
-
-根据智能体的接口选择[配置模板](configs/examples/)。例如，若你的服务兼容 OpenAI Realtime 协议，可复制以下模板。
+从 [`configs/examples/`](configs/examples/) 复制一个模板并保存为 `model.yaml`。这就是模型配置文件，即传给 `--model` 的文件。下面的例子接入自己搭建的 Realtime 格式服务。
 
 ```bash
 cp configs/examples/openai_realtime.yaml model.yaml
-```
-
-在 `model.yaml` 中填写服务地址 `endpoint`、模型 ID `model` 和音色 `output_voice`。将 API 密钥写入 `api_key_env` 指定的环境变量，本例中为 `MY_MODEL_API_KEY`。
-
-```bash
 export MY_MODEL_API_KEY="your-api-key"
 ```
+
+填写 `model` 和 `endpoint`。配置文件只记录存放密钥的环境变量名（`api_key_env`），不保存密钥本身。使用 `cascade` 或 `omni` 时，还需运行 `uv sync --python 3.12 --extra cascade`。各种情况的细节见[接入智能体](docs/models.md)。
+
+评测会把用户录音和页面文本发送给你的智能体。按照[数据集许可](docs/data.md#license-in-plain-words)，只有在服务商保护这些数据、不用于训练或其他用途、并在处理后删除的前提下，才可以使用托管服务。
 
 ### 5. 运行评测
 
@@ -98,7 +100,7 @@ uv run duplexcua doctor --suite web --model model.yaml &&
 uv run duplexcua run --suite web --model model.yaml --tasks quickstart
 ```
 
-**macOS** — 配置虚拟机，在“便笺”（Stickies）中运行一个测试用例。
+**macOS** — 配置虚拟机，在“便笺”（Stickies）中运行一个测试用例。前两条命令下载并导入 23 GB 的镜像，只需执行一次；之后这个测试用例几分钟即可跑完。
 
 ```bash
 uv run duplexcua env pull macos &&
@@ -107,9 +109,9 @@ uv run duplexcua doctor --suite macos --model model.yaml &&
 uv run duplexcua run --suite macos --model model.yaml --tasks CTL-ST-01
 ```
 
-`run` 会打印报告，并将[执行轨迹和评分](docs/running.md#the-run-directory)保存在 `runs/` 下。Web 报告显示 `10 with a result` 或 macOS 报告显示 `1 with a result`，表示所有用例都已跑完。若仍有待判定的结果，可[用裁判模型对已有记录补评](docs/scoring.md#the-judge)。
+`run` 会打印报告，并将[执行轨迹和评分](docs/running.md#the-run-directory)保存在 `runs/` 下。Web 报告显示 `10 with a result` 或 macOS 报告显示 `1 with a result`，表示所有测试用例都已跑完。若仍有待判定的结果，可[用裁判模型对已有记录补评](docs/scoring.md#the-judge)。
 
-要比较不同智能体的表现，请运行[完整的 Web 套件](docs/quickstart.md#run-a-full-suite)或[当前支持的全部 macOS 测试用例](docs/environments/macos.md#running-a-scored-trial)。
+要比较不同智能体的表现，请运行[完整的 Web 套件](docs/running.md#run-a-full-suite)或[当前支持的全部 macOS 测试用例](docs/environments/macos.md#running-a-scored-trial)。
 
 <a name="评测结果"></a>
 
@@ -131,21 +133,31 @@ uv run duplexcua run --suite macos --model model.yaml --tasks CTL-ST-01
 
 数据来自[论文表 4](https://arxiv.org/pdf/2612.32416#page=9)。每个系统评测 421 个测试用例，使用真人录音，裁判模型为 GPT-6.1-Terra。[更多结果](https://huggingface.co/datasets/cybopal/full-duplex-cua-bench/tree/main/results)涵盖普通话、macOS 和合成语音。
 
-- **任务成功率**是正确完成的题目占全部评测题目的比例。
+- **任务成功率**是正确完成的测试用例占全部测试用例的比例。
 - **动作调整**按停止、纠正、追加、撤销、切换和插入六类分别计算调整成功率，再取平均值。
 - **响应能力**衡量需要新动作时，智能体发出相关工具调用的比例。耗时从用户说完新要求算到首次相关调用，中位数只统计能精确计时的响应。
-- **交互选择性**衡量用户转而与他人交谈时，智能体仍能完成任务的比例。只统计对应对照题已通过的题目。
-- **自主性**衡量智能体在已通过的题目中，有多大比例是独立完成的。只有起到帮助作用的提醒才会影响得分。
+- **交互选择性**衡量用户转而与他人交谈时，智能体仍能完成任务的比例。只统计对应对照用例已通过的测试用例。
+- **自主性**衡量智能体在已通过的测试用例中，有多大比例是独立完成的。只有起到帮助作用的提醒才会影响得分。
 
 具体规则见[评分说明](docs/scoring.md)。与上表对比之前，请先阅读[常见问题](docs/faq.md#can-i-compare-my-numbers-with-the-paper)。
+
+<a name="路线图"></a>
+
+## 🗺️ 路线图
+
+- [ ] 在 macOS 上运行 Cascade 和 Omni。论文报告了这两项成绩，公开版目前只能在 Web 上运行它们。
+- [ ] 支持使用自带电脑操作工具的智能体。
+- [ ] 通过产品自身的界面评测成品。
+
+其余计划和已知问题见[路线图文档](docs/roadmap.md)。
 
 <a name="数据与许可"></a>
 
 ## 📄 数据与许可
 
-代码采用 [Apache-2.0](LICENSE) 许可，仓库不含评测题目。数据集单独授权，仅限评测，禁止用于训练或再分发（[详情](docs/data.md)，[许可范围](LICENSE_SCOPE.md)）。
+代码采用 [Apache-2.0](LICENSE) 许可，仓库不含测试用例。数据集单独授权，仅限评测，禁止用于训练或再分发（[详情](docs/data.md)，[许可范围](LICENSE_SCOPE.md)）。
 
-请勿在公开 Issue 中粘贴题目、转写文本或上传录音。[贡献指南](CONTRIBUTING.md)介绍了如何在不泄露这些内容的情况下报告问题。数据相关问题请联系 [lab@cybopal.com](mailto:lab@cybopal.com)。
+请勿在公开 Issue 中粘贴任务文本、转写文本或上传录音。[贡献指南](CONTRIBUTING.md)介绍了如何在不泄露这些内容的情况下报告问题。数据相关问题请联系 [lab@cybopal.com](mailto:lab@cybopal.com)。
 
 <a name="引用"></a>
 
