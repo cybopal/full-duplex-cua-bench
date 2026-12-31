@@ -48,6 +48,21 @@ def engine_version(run: DockerRun) -> str:
     return run(["docker", "version", "--format", "{{.Server.Version}}"], capture=True).strip()
 
 
+ROOTLESS = "this Docker runs in rootless mode, which the Web suite does not support"
+ROOTLESS_FIX = ("Use a Docker daemon that runs as root, for example with `docker context use default` or "
+                "DOCKER_HOST=unix:///var/run/docker.sock. A rootless daemon gives every published port the "
+                "loopback address, so the applications cannot be published the way the suite needs.")
+
+
+def rootless(run: DockerRun) -> bool:
+    """Whether the Docker daemon runs in rootless mode. False when it does not say."""
+    try:
+        options = json.loads(run(["docker", "info", "--format", "{{json .SecurityOptions}}"], capture=True))
+    except (*COMMAND_ERRORS, ValueError):
+        return False
+    return any(str(option).split(",", 1)[0] == "name=rootless" for option in options or [])
+
+
 # ------------------------------------------------------------------------------------------- ports
 def published_ports(compose_dir: Path, apps: Sequence[str], base_port: int) -> dict[int, str]:
     """``{host port: application}`` a deployment of ``apps`` from ``base_port`` on publishes."""
@@ -208,6 +223,8 @@ def preflight(package: Any, apps: Sequence[str], base_port: int | None, run: Doc
     except COMMAND_ERRORS:
         raise UserError("Docker cannot be reached: it is not installed, not running, or this user may not use it",
                         "Start it (for example: sudo systemctl start docker) and check with: docker version") from None
+    if rootless(run):
+        raise UserError(ROOTLESS, ROOTLESS_FIX)
     version = version_of(engine)
     if ISOLATED_APP in apps and version is not None and version[0] < ISOLATED_MIN_ENGINE:
         raise UserError(f"{ISOLATED_APP} needs Docker Engine {ISOLATED_MIN_ENGINE} or newer (this is {engine})",

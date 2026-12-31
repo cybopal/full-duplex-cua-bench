@@ -56,7 +56,9 @@ def docker_checks(run: Callable[..., str]) -> list[Check]:
                       f"Install Docker Engine {MIN_ENGINE} or newer, start it (for example: sudo systemctl start docker), "
                       f"and make sure this user may run `docker version`.")]
     version = host.version_of(engine)
-    if version is None or version[0] < MIN_ENGINE:
+    if host.rootless(run):
+        out.append(Check("docker", FAIL, f"Docker Engine {engine}: {host.ROOTLESS}", host.ROOTLESS_FIX))
+    elif version is None or version[0] < MIN_ENGINE:
         out.append(Check("docker", FAIL, f"Docker Engine {engine or 'of unknown version'}",
                          f"Update Docker Engine to {MIN_ENGINE} or newer: the network isolation of Nextcloud needs it. To "
                          f"run without Nextcloud, start the other applications with `duplexcua env up web --apps ...`."))

@@ -38,11 +38,11 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Mapping
 
 from duplexcua.envs.web.deployment import IMAGE_PREFIX, Run, run_command
-from duplexcua.envs.web.package import IMAGE_ID, PLATFORM, EnvPackage, PackageError, file_sha256, local_images
+from duplexcua.envs.web.package import (IMAGE_ID, PLATFORM, TAG_PREFIX, EnvPackage, PackageError, file_sha256,
+                                        local_images)
 
 RECIPE = "recipe.json"
 CONTAINER_PREFIX = "duplexcua-provision-"
-TAG_PREFIX = "duplexcua-web-"
 LABEL = "org.duplexcua.provisioned"  # on a provisioned image: the digest of what it was built from
 DOWNLOAD_TIMEOUT_S = 300
 INSTALL_TIMEOUT_S = 300

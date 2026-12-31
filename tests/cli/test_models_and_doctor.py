@@ -211,7 +211,7 @@ def test_the_handshake_sends_no_benchmark_content(tmp_path):
 
 
 # ------------------------------------------------------------------------------------------- doctor
-def docker(engine="29.1.0", compose="2.40.3", networks=("172.17.0.0/16",), pools=None):
+def docker(engine="29.1.0", compose="2.40.3", networks=("172.17.0.0/16",), pools=None, security=("name=seccomp",)):
     def run(args, env=None, capture=False):
         if args[:2] == ["docker", "version"]:
             if engine is None:
@@ -221,6 +221,8 @@ def docker(engine="29.1.0", compose="2.40.3", networks=("172.17.0.0/16",), pools
             if compose is None:
                 raise subprocess.CalledProcessError(1, args)
             return compose + "\n"
+        if args[:2] == ["docker", "info"] and "SecurityOptions" in args[-1]:
+            return json.dumps(list(security)) + "\n"
         if args[:2] == ["docker", "info"]:
             return "/var/lib/docker\n" if "DockerRootDir" in args[-1] else json.dumps(pools) + "\n"
         if args[:3] == ["docker", "network", "ls"]:
@@ -243,6 +245,8 @@ def test_host_and_docker_checks():
     old = by_name(D.docker_checks(docker(compose="v2.20.1")))["compose"]
     assert old.status == D.FAIL and "2.24.4" in old.fix
     assert by_name(D.docker_checks(docker(compose=None)))["compose"].detail == "Docker Compose is not installed"
+    rootless = by_name(D.docker_checks(docker(security=("name=seccomp,profile=builtin", "name=rootless"))))["docker"]
+    assert rootless.status == D.FAIL and "rootless mode" in rootless.detail and "runs as root" in rootless.fix
     none = D.docker_checks(docker(engine=None))
     assert len(none) == 1 and none[0].status == D.FAIL
     old, = [c for c in D.docker_checks(docker(engine="27.5.1")) if c.name == "docker"]

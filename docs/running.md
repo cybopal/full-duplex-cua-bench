@@ -61,7 +61,7 @@ Run commands from the repository root after [installation](../README.md#quicksta
 The [README](../README.md#quickstart) ends with a run of the ten `quickstart` items. This is what it prints.
 
 ```bash
-uv run duplexcua run --model model.yaml --tasks quickstart
+uv run duplexcua run --model model.yaml --judge judge.yaml --tasks quickstart
 ```
 
 ```text
@@ -78,7 +78,7 @@ The word in brackets says how the trial ended. It is not a verdict: `completed (
 
 The run is then scored and the report is printed. Print it again with `uv run duplexcua report`. Without a run directory, `score` and `report` use the newest run started from the current directory without `--out`.
 
-Here is an example with illustrative numbers. `SUBSET` means you ran only part of the suite. In this example, all ten trials finished, but one verdict still needs a judge.
+Here is an example with illustrative numbers. `SUBSET` means you ran only part of the suite. This run had no judge: all ten trials finished, but one verdict is still open.
 
 ```text
 DuplexCUA-Bench report for runs/web-my-realtime-model-en-20270101-120000
@@ -98,11 +98,16 @@ Status: incomplete
   - 1 of 10 scored items waits for the judge: which action was the first response to the new request (1 item).
 ```
 
-The quickstart checks your setup. If the report lists questions waiting for a judge, [score the run again with a judge](scoring.md#the-judge); to have it scored at once, add `--judge judge.yaml` to `run`. Even after judging, action adjustment and interaction selectivity show `n/a` because these ten items lack the coverage those metrics require. Use the [full suite](#run-a-full-suite) to compare systems.
+The quickstart checks your setup. With a judge, the report ends with `Status: complete`. If it lists questions waiting for a judge, as above, [score the run again with a judge](scoring.md#the-judge); the trials are not repeated. Even after judging, action adjustment and interaction selectivity show `n/a` because these ten items lack the coverage those metrics require. Use the [full suite](#run-a-full-suite) to compare systems.
 
 ## Run a full suite
 
-Start the applications once, so that they are not deployed again for every run:
+The applications are prebuilt Docker images in the package that `env pull web` downloads; nothing is built on your host. They can be started in two ways:
+
+- **By `run`.** If no deployment exists, `run` loads the images into Docker, starts the applications its items need, and stops and removes them when it ends. This is what the quickstart does.
+- **By you.** `env up web` loads the images and starts all applications. Every `run` then uses this deployment and leaves it running, until you remove it with `env down web`. Use this for a full suite or several runs, so that the applications are not deployed again each time.
+
+The images are loaded once: they stay in Docker after `env down web`. The [Web environment](environments/web.md#the-usual-path) page lists the options of the `env` commands.
 
 ```bash
 uv run duplexcua env up web
@@ -309,6 +314,7 @@ Some protocols vary a rule because their service works differently. For example,
 | `the selected items need application(s) that are not deployed` | Once all runs on this deployment finish, run `uv run duplexcua env down web` followed by `uv run duplexcua env up web` |
 | `all predefined address pools have been fully subnetted`, `port is already allocated`, an application is `not ready` | See [Web environment](environments/web.md#troubleshooting) |
 | An item is reported `without a result` | Read `reasons` in `trials/<item>/attempts/<n>/failure.json`. Use `--resume` only if [attempts remain](#attempts) |
+| `this Docker runs in rootless mode` | Use a Docker daemon that runs as root, for example with `docker context use default` |
 | `Docker cannot be reached` | Start Docker, and make sure your user may run `docker version` |
 | `port ... is already in use` | Add `--base-port` with the value the message suggests |
 | `the judge refused the request (HTTP 400)` | The server may not accept a [fixed request setting](scoring.md#what-the-endpoint-must-accept) |

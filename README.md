@@ -104,34 +104,49 @@ export DUPLEXCUA_JUDGE_API_KEY="your-api-key"
 
 > In `judge.yaml`, set `endpoint` and `model`. Any OpenAI-compatible chat endpoint works, for example `https://api.your-provider.example/v1`. As in the model profile, `api_key_env` is the name of the variable, not the key.
 
-Check the judge. This sends it one test request without benchmark content.
+Check the judge. This sends it one test request without benchmark content. On a Mac, add `--suite macos`.
 
 ```bash
-uv run duplexcua doctor --judge judge.yaml          # on a Mac, add --suite macos
+uv run duplexcua doctor --judge judge.yaml
 ```
 
 - **It is asked only when needed.** The judge gets one request for each question the rules leave open (up to three more when it finds the evidence insufficient), and none for an item the rules decide. In one of our runs, 71 Web items led to 14 questions.
 - **Without a judge the report is incomplete.** The trials run as usual, but items with an open question stay undecided, the report is marked `INCOMPLETE` and the affected metrics are not final. You can add the judge afterwards with `uv run duplexcua score --judge judge.yaml`; the trials are not repeated.
 - **The judge is part of the result.** The paper used GPT-6.1-Terra. Name your judge model when you report numbers. [Scoring](docs/scoring.md#the-judge) has the details.
 
-### 6. Run an evaluation
+### 6. Run a test evaluation
 
-Run the commands for your suite. `doctor` checks the environment and sends one test request each to your agent and to the judge. The checks and the evaluation may incur charges.
+This step runs a few items to confirm that your setup works from end to end. Its scores are not benchmark results: to compare agents, [run the full suite](#7-run-the-full-suite) afterwards. The checks and the trials may incur charges.
 
-**Web** — Run 10 items with recorded English speech (about 20 minutes after setup). The apps use known passwords, so share the host only with people you trust.
+Run the commands one at a time, and continue only when the previous one succeeded.
+
+**Web** — 10 items with recorded English speech, about 20 minutes after setup. The apps use known passwords, so share the host only with people you trust.
 
 ```bash
-uv run duplexcua env pull web &&
-uv run duplexcua doctor --suite web --model model.yaml --judge judge.yaml &&
+# Download the applications and the browser as one package (9 GB, once)
+uv run duplexcua env pull web
+
+# Check the host, the dataset and the package; send one test request each to your agent and to the judge
+uv run duplexcua doctor --suite web --model model.yaml --judge judge.yaml
+
+# Load the images into Docker and start the applications, run the 10 items of the dataset's quickstart set,
+# score them, print the report, then stop the applications
 uv run duplexcua run --suite web --model model.yaml --judge judge.yaml --tasks quickstart
 ```
 
-**macOS** — Set up the virtual machine and run one item in Stickies. The first two commands download and import the 23 GB image once; the trial then takes a few minutes.
+**macOS** — one item in Stickies; the trial takes a few minutes.
 
 ```bash
-uv run duplexcua env pull macos &&
-uv run duplexcua env up macos &&
-uv run duplexcua doctor --suite macos --model model.yaml --judge judge.yaml &&
+# Download the virtual machine image (23 GB, once)
+uv run duplexcua env pull macos
+
+# Import the image as a virtual machine (once); every trial runs in a copy that is deleted afterwards
+uv run duplexcua env up macos
+
+# Check the host, the dataset and the virtual machine; send one test request each to your agent and to the judge
+uv run duplexcua doctor --suite macos --model model.yaml --judge judge.yaml
+
+# Run the item CTL-ST-01, score it and print the report
 uv run duplexcua run --suite macos --model model.yaml --judge judge.yaml --tasks CTL-ST-01
 ```
 
@@ -139,9 +154,18 @@ If `doctor` reports that the model endpoint refused the connection, run it again
 
 `run` prints a report and saves [traces and scores](docs/running.md#the-run-directory) under `runs/`. Look for `10 with a result` on Web or `1 with a result` on macOS to confirm that every trial finished, and for `Status: complete` to confirm that no question is left open.
 
-To compare agents, run the [full Web suite](docs/running.md#run-a-full-suite) or [all supported macOS items](docs/environments/macos.md#running-a-scored-trial).
+### 7. Run the full suite
 
-<a name="results"></a>
+Benchmark results come from a full suite: all 421 Web items in one language, or all supported macOS items. `--tasks` selects the items.
+
+```bash
+uv run duplexcua run --suite web --model model.yaml --judge judge.yaml --tasks all
+uv run duplexcua run --suite macos --model model.yaml --judge judge.yaml --tasks supported
+```
+
+A full run takes hours and can be stopped and continued. Before you start one, read [Run a full suite](docs/running.md#run-a-full-suite) for Web and [Running a scored trial](docs/environments/macos.md#running-a-scored-trial) for macOS.
+
+[Running](docs/running.md) lists every command and option: the [other forms of `--tasks`](docs/running.md#selecting-items) (single items, an application, an item type), Chinese items and synthetic voices, cost limits, and continuing a run.
 
 ## 📊 Results
 

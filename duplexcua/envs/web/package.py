@@ -36,13 +36,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
-from duplexcua.envs.web.deployment import COMPOSE_LAYOUT, Run, inventory, run_command
+from duplexcua.envs.web.deployment import COMPOSE_LAYOUT, IMAGE_PREFIX, Run, inventory, run_command
 
 ENV_DIR_ENV = "DUPLEXCUA_ENV_DIR"
 DEFAULT_ENV_DIR = "~/.cache/duplexcua/env"
 SUITE = "web"
 LOCK_FILE, EARLIER_LOCK_FILE, ARCHIVE = "ENV_PACKAGE.json", "BROWSER_IMAGES.json", "images.tar"
 COMPOSE_DIR, PROVISION_DIR = "compose", "provision"
+TAG_PREFIX = "duplexcua-web-"  # local names of the images: <prefix><image variable>:<12 hex of the id>
 FORMAT = 1
 PLATFORM = ("linux", "amd64")
 IMAGE_ID = re.compile(r"sha256:[0-9a-f]{64}")
@@ -357,4 +358,25 @@ def ensure_images(package: EnvPackage, apps: Sequence[str], run: Run = run_comma
     if len(found) != len(pairs) + len(local):
         missing = sorted((set(pairs) | set(local)) - set(found))
         raise PackageError(f"Docker does not have the image(s) for: {', '.join(missing)}")
+    name_images(package, run)
     return found
+
+
+def image_name(variable: str, image: str) -> str:
+    """The local name of a package image: ``duplexcua-web-gitea:0123456789ab``."""
+    return f"{TAG_PREFIX}{variable.removeprefix(IMAGE_PREFIX).lower().replace('_', '-')}:{image.split(':')[-1][:12]}"
+
+
+def name_images(package: EnvPackage, run: Run = run_command) -> None:
+    """Give every package image that Docker has a local name. The archive carries the images without names, and
+    Docker removes unnamed images that no container uses on ``docker image prune``. Containers are still started
+    from the image id, so a name never decides which image runs. A daemon that refuses is left as it is."""
+    try:
+        listed = set(run(["docker", "image", "ls", "--all", "--no-trunc", "--quiet"], capture=True).split())
+        named = set(run(["docker", "image", "ls", "--format", "{{.Repository}}:{{.Tag}}"], capture=True).split())
+        for variable, pair in sorted(package.images.items()):
+            image = next((i for i in pair if i in listed), None)
+            if image and image_name(variable, image) not in named:
+                run(["docker", "image", "tag", image, image_name(variable, image)], capture=True)
+    except (OSError, subprocess.SubprocessError):
+        return

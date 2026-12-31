@@ -7,7 +7,8 @@ container images pinned by digest, Compose files, a browser image and the instal
 ## What you need
 
 - Linux on amd64 with Docker Engine 28 or newer (Nextcloud needs it) and Docker Compose 2.24.4 or newer. The user
-  who runs `duplexcua` must be allowed to use Docker. Rootless Docker is unverified.
+  who runs `duplexcua` must be allowed to use Docker. Rootless Docker is not supported: `doctor` reports it, and `env up` and `run`
+  stop before they start anything.
 - About 9 GB of disk space for the package and 35 GB more for Docker (images and running applications).
 - `doctor` estimates 11 GB of memory for all fifteen applications (35 containers) and one trial. Actual requirements
   vary. On a small host, select fewer applications with `--apps`.
@@ -51,6 +52,7 @@ Start them yourself to reuse a deployment across runs. Prefix the commands in th
 
 The downloaded package and deployment record are under `~/.cache/duplexcua/env` (or `$DUPLEXCUA_ENV_DIR`).
 `env down web` leaves the download and the images loaded into Docker in place.
+The images are named `duplexcua-web-<application>:<id>`; list them with `docker image ls 'duplexcua-web-*'`.
 
 ### Travel
 

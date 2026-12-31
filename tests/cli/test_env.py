@@ -165,6 +165,8 @@ class Docker:
         self.calls: list[list[str]] = []
         self.up: dict[str, dict] = {}  # project -> environment it was started with
         self.fail_up = fail_up
+        self.security = ["name=seccomp"]
+        self.names: dict[str, str] = {}  # local image name -> image id
         self.browsers: dict[str, list[str]] = {}  # label filter -> containers
         self.removed: list[str] = []
         self.engine = "29.1.0"
@@ -179,8 +181,14 @@ class Docker:
         if args[:3] == ["docker", "image", "inspect"]:
             assert set(args[3:]) <= self.loaded  # Docker reports a missing image as an error on the terminal
             return json.dumps([{"Id": i, "Os": "linux", "Architecture": "amd64"} for i in args[3:]])
+        if args[:3] == ["docker", "image", "ls"] and "--format" in args:
+            return "\n".join(sorted(self.names))
         if args[:3] == ["docker", "image", "ls"]:
             return "\n".join(sorted(self.loaded))
+        if args[:3] == ["docker", "image", "tag"]:
+            assert args[3] in self.loaded
+            self.names[args[4]] = args[3]
+            return ""
         if args[:3] == ["docker", "image", "load"]:
             self.loaded.update(pair[1] for pair in self.lock["images"].values())
             return ""
@@ -205,6 +213,8 @@ class Docker:
             elif action == "down":
                 self.up.pop(project, None)
             return ""
+        if args[:2] == ["docker", "info"]:
+            return json.dumps(self.security)
         if args[:2] == ["docker", "inspect"]:
             project = args[2].rsplit("-c", 1)[0]
             app = project.split("-")[2]
@@ -297,6 +307,12 @@ def test_an_application_shipped_empty_is_installed_once_and_deployed_from_local_
     with pytest.raises(P.PackageError, match="board is shipped as an empty runtime and was not installed"):
         P.ensure_images(opened, ["board"], docker)
     assert set(P.ensure_images(opened, ["notes"], docker)) == {*APPS["notes"], BROWSER}  # others are unaffected
+    # every package image Docker has gets a local name once, so that `docker image prune` leaves it alone
+    assert len(docker.names) == len(docker.lock["images"]) and all(
+        name.startswith("duplexcua-web-") and name.endswith(":" + image[7:19]) for name, image in docker.names.items())
+    tagged = sum(call[:3] == ["docker", "image", "tag"] for call in docker.calls)
+    P.ensure_images(opened, ["notes"], docker)
+    assert sum(call[:3] == ["docker", "image", "tag"] for call in docker.calls) == tagged
     local, asked = "sha256:" + "c" * 64, []
     docker.loaded.add(local)
 

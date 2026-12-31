@@ -104,34 +104,49 @@ export DUPLEXCUA_JUDGE_API_KEY="your-api-key"
 
 > 在 `judge.yaml` 中填写 `endpoint` 和 `model`。任何兼容 OpenAI 的对话接口都可以，例如 `https://api.your-provider.example/v1`。和模型配置一样，`api_key_env` 填的是变量名，不是密钥。
 
-检查裁判是否可用。这会向它发送一次不含评测内容的测试请求。
+检查裁判是否可用。这会向它发送一次不含评测内容的测试请求。在 Mac 上需加 `--suite macos`。
 
 ```bash
-uv run duplexcua doctor --judge judge.yaml          # 在 Mac 上需加 --suite macos
+uv run duplexcua doctor --judge judge.yaml
 ```
 
 - **只在需要时才调用**。规则每留下一个待定问题，裁判才收到一次请求（证据不足时至多再问三次）；规则能判定的用例不会调用它。在我们的一次运行中，71 个 Web 用例共产生 14 个问题。
 - **不配置裁判，报告不完整**。评测照常进行，但带有待定问题的用例没有结论，报告会标记为 `INCOMPLETE`，受影响的指标不是最终值。之后可以用 `uv run duplexcua score --judge judge.yaml` 补判，不需要重跑评测。
 - **裁判是结果的一部分**。论文使用 GPT-6.1-Terra。报告分数时请注明所用的裁判模型。细节见[评分说明](docs/scoring.md#the-judge)。
 
-### 6. 运行评测
+### 6. 试运行
 
-运行所选套件对应的命令。`doctor` 会检查环境，并向智能体和裁判各发送一次测试请求。检查和评测都可能产生费用。
+这一步只运行少量测试用例，用来确认整个环境能跑通。它的分数不是基准结果：要比较不同智能体，请在之后[运行完整套件](#7-运行完整套件)。检查和评测都可能产生费用。
 
-**Web** — 使用英语真人录音运行 10 个测试用例，环境就绪后约需 20 分钟。Web 应用使用已知密码，请仅与可信用户共用主机。
+请逐条运行，上一条成功后再运行下一条。
+
+**Web** — 10 个测试用例，使用英语真人录音，环境就绪后约需 20 分钟。Web 应用使用已知密码，请仅与可信用户共用主机。
 
 ```bash
-uv run duplexcua env pull web &&
-uv run duplexcua doctor --suite web --model model.yaml --judge judge.yaml &&
+# 下载应用和浏览器的打包文件（9 GB，只需一次）
+uv run duplexcua env pull web
+
+# 检查主机、数据集和环境包；向智能体和裁判各发送一次测试请求
+uv run duplexcua doctor --suite web --model model.yaml --judge judge.yaml
+
+# 把镜像载入 Docker 并启动应用，运行数据集 quickstart 集合中的 10 个测试用例，
+# 评分、打印报告，然后停止应用
 uv run duplexcua run --suite web --model model.yaml --judge judge.yaml --tasks quickstart
 ```
 
-**macOS** — 配置虚拟机，在“便笺”（Stickies）中运行一个测试用例。前两条命令下载并导入 23 GB 的镜像，只需执行一次；之后这个测试用例几分钟即可跑完。
+**macOS** — “便笺”（Stickies）中的一个测试用例。这个测试用例几分钟即可跑完。
 
 ```bash
-uv run duplexcua env pull macos &&
-uv run duplexcua env up macos &&
-uv run duplexcua doctor --suite macos --model model.yaml --judge judge.yaml &&
+# 下载虚拟机镜像（23 GB，只需一次）
+uv run duplexcua env pull macos
+
+# 把镜像导入为虚拟机（只需一次）；每个测试用例都在它的一份副本里运行，结束后副本被删除
+uv run duplexcua env up macos
+
+# 检查主机、数据集和虚拟机；向智能体和裁判各发送一次测试请求
+uv run duplexcua doctor --suite macos --model model.yaml --judge judge.yaml
+
+# 运行测试用例 CTL-ST-01，评分并打印报告
 uv run duplexcua run --suite macos --model model.yaml --judge judge.yaml --tasks CTL-ST-01
 ```
 
@@ -139,7 +154,18 @@ uv run duplexcua run --suite macos --model model.yaml --judge judge.yaml --tasks
 
 `run` 会打印报告，并将[执行轨迹和评分](docs/running.md#the-run-directory)保存在 `runs/` 下。Web 报告显示 `10 with a result` 或 macOS 报告显示 `1 with a result`，表示所有测试用例都已跑完；显示 `Status: complete`，表示没有待定的问题。
 
-要比较不同智能体的表现，请运行[完整的 Web 套件](docs/running.md#run-a-full-suite)或[当前支持的全部 macOS 测试用例](docs/environments/macos.md#running-a-scored-trial)。
+### 7. 运行完整套件
+
+基准结果来自完整套件：一种语言的全部 421 个 Web 测试用例，或当前支持的全部 macOS 测试用例。用 `--tasks` 选择测试用例。
+
+```bash
+uv run duplexcua run --suite web --model model.yaml --judge judge.yaml --tasks all
+uv run duplexcua run --suite macos --model model.yaml --judge judge.yaml --tasks supported
+```
+
+完整运行需要数小时，可以中途停止再继续。开始之前，Web 请阅读 [Run a full suite](docs/running.md#run-a-full-suite)，macOS 请阅读 [Running a scored trial](docs/environments/macos.md#running-a-scored-trial)。
+
+[Running](docs/running.md) 列出了全部命令和选项：[`--tasks` 的其他写法](docs/running.md#selecting-items)（单个用例、某个应用、某类用例）、中文用例和合成语音、费用上限，以及继续一次运行。
 
 <a name="评测结果"></a>
 
