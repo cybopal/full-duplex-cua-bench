@@ -185,3 +185,33 @@ def test_the_attached_client_knows_the_viewport_of_every_page():
 
     asyncio.run(go())
     assert sizes == [{"width": 1280, "height": 800}]
+
+
+def test_a_docker_command_whose_caller_stops_waiting_is_ended(monkeypatch, tmp_path):
+    """`stop()` gives `docker rm` a time limit. A command that is still running then must be killed and reaped
+    inside the event loop; left alone, its pipes outlive the loop and Python prints "Event loop is closed"."""
+    import gc
+    import os
+    import stat
+    import sys
+    import time
+
+    from duplexcua.envs.web import browser_container
+
+    fake = tmp_path / "docker"
+    fake.write_text(f"#!/bin/sh\necho $$ > {tmp_path}/pid\nexec sleep 30\n")
+    fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+    monkeypatch.setenv("PATH", str(tmp_path), prepend=":")
+    unraisable = []
+    monkeypatch.setattr(sys, "unraisablehook", unraisable.append)
+
+    async def give_up():
+        with pytest.raises(asyncio.TimeoutError):
+            await asyncio.wait_for(browser_container.docker("rm", "x"), 0.5)
+
+    started = time.monotonic()
+    asyncio.run(give_up())
+    gc.collect()
+    assert not unraisable and time.monotonic() - started < 10
+    with pytest.raises(ProcessLookupError):  # killed and reaped, not left running
+        os.kill(int((tmp_path / "pid").read_text()), 0)

@@ -213,6 +213,20 @@ def test_a_missing_trial_can_be_recorded_instead(tmp_path):
     assert [r["item_id"] for r in score.rows] == [CONTROL.item_id, APPEND.item_id]
     assert score.status == "incomplete" and score.metrics["assigned"] == 2
     assert score.report()["errors"] == score.errors
+
+
+def test_an_item_that_only_found_no_access_to_the_model_is_not_run_and_not_failed(tmp_path):
+    """A run that stops because the model refuses the connection leaves a failure record for the item it was
+    about to start. That item is still to be run: it gets no row, as an item without any record."""
+    run, dataset = build(tmp_path, item_ids=[CONTROL.item_id, ABSENT.item_id])
+    attempt = run / "trials" / ABSENT.item_id / "attempts" / "1"
+    attempt.mkdir(parents=True)
+    (attempt / "failure.json").write_text(json.dumps({
+        "version": 1, "item_id": ABSENT.item_id, "attempt": 1, "outcome": "quota_exhausted", "kind": "quota",
+        "stage": "setup", "reasons": ["SessionError: Realtime connect failed"]}))
+    score = score_run(run, dataset=dataset, on_error="record")
+    assert [r["item_id"] for r in score.rows] == [CONTROL.item_id]
+    assert score.errors == {ABSENT.item_id: "ValueError: missing failed attempt record " + ABSENT.item_id}
     assert json.loads((write_scores(run, score) / "report.json").read_text())["status"] == "incomplete"
 
 

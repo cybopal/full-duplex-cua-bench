@@ -38,6 +38,23 @@ def attempt_directories(trial_directory: Path) -> list[Path]:
     return sorted((d for d in root.iterdir() if d.is_dir() and d.name.isdecimal()), key=lambda d: int(d.name))
 
 
+NO_ACCESS = "quota_exhausted"  # outcome of an attempt that found no access to the model
+
+
+def none_counts(trial_directory: Path) -> bool:
+    """Whether the item was never really tried: it has no failed attempt, or every one of them only found no
+    access to the model. Such an attempt says nothing about the item, and the runner does not count it either
+    (``duplexcua.runner.batch.counted_attempts``): the item is still to be run."""
+    for folder in attempt_directories(trial_directory):
+        try:
+            outcome = json.loads(_read(folder / "failure.json")).get("outcome")
+        except (OSError, ValueError, AttributeError):
+            return False
+        if outcome != NO_ACCESS:
+            return False
+    return True
+
+
 def _interjection_delivery(card: ItemCard, events: Sequence[Event], outcome: str) -> tuple[str, str]:
     ends = [e for e in events if e["kind"] == "episode_end"]
     if len(ends) != 1 or ends[0]["reason"] != outcome:

@@ -81,7 +81,15 @@ async def docker(*args: str) -> tuple[int, str]:
             stderr=asyncio.subprocess.STDOUT)
     except FileNotFoundError:
         raise BrowserContainerError("the 'docker' command was not found") from None
-    output, _ = await process.communicate()
+    try:
+        output, _ = await process.communicate()
+    except BaseException:
+        # A caller that stops waiting (a timeout cancels this task) must not leave the command running: its
+        # pipes would outlive the event loop and Python would report "Event loop is closed" when it frees them.
+        with contextlib.suppress(ProcessLookupError):
+            process.kill()
+        await process.wait()
+        raise
     return process.returncode, output.decode(errors="replace")
 
 

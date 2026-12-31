@@ -75,9 +75,12 @@ def _log(message: str) -> None:
     print(message, file=sys.stderr, flush=True)
 
 
-def docker(*args: str, data: bytes | None = None, output: Any = subprocess.PIPE, timeout: float = 240) -> bytes:
-    """Run ``docker`` with ``args``; returns its standard output. Raises on a non-zero exit status."""
-    return subprocess.run(["docker", *args], input=data, stdout=output, check=True, timeout=timeout).stdout
+def docker(*args: str, data: bytes | None = None, output: Any = subprocess.PIPE, timeout: float = 240,
+           quiet: bool = False) -> bytes:
+    """Run ``docker`` with ``args``; returns its standard output. Raises on a non-zero exit status. ``quiet``
+    keeps Docker's own error text off the terminal, for a question whose "no" the caller explains itself."""
+    return subprocess.run(["docker", *args], input=data, stdout=output, check=True, timeout=timeout,
+                          stderr=subprocess.DEVNULL if quiet else None).stdout
 
 
 def download(url: str, target: Path, max_bytes: int) -> None:
@@ -290,7 +293,7 @@ def validate_receipt(receipt: Any, recipe: Mapping[str, Any], bases: Mapping[str
             not all(isinstance(i, str) and IMAGE_ID.fullmatch(i) for i in images.values()):
         raise ProvisionError("the receipt names invalid images")
     for name in sorted(names):
-        base, image = json.loads(docker("image", "inspect", bases[name], images[name]))
+        base, image = json.loads(docker("image", "inspect", bases[name], images[name], quiet=True))
         if (image["Id"] != images[name] or image["RootFS"]["Layers"][:-1] != base["RootFS"]["Layers"]
                 or (image["Config"].get("Labels") or {}).get(LABEL) != receipt["seed"]
                 or (image["Os"], image["Architecture"]) != PLATFORM):

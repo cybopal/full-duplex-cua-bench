@@ -84,6 +84,8 @@ def score_unfinished(card: ItemCard, trial_directory: Path, run: RunInfo) -> Ver
     row = _row(run, card)
     evidence = row["evidence"]
     row["issues"].append("invalid_source_attempt")
+    if attempts.none_counts(trial_directory):  # not run yet: no row, so that it is not counted as failed
+        raise ValueError("missing failed attempt record " + card.item_id)
     proofs = attempts.diagnose(card, trial_directory, language=run.language, voice=run.voice, adapter=run.adapter)
     if not proofs:
         raise ValueError("missing failed attempt record " + card.item_id)

@@ -41,8 +41,9 @@ class Docker:
         self.images = {i: {"Id": i, "Os": "linux", "Architecture": "amd64", "RootFS": {"Layers": [i[-3:]]},
                            "Config": {}} for i in BASE.values()}
         self.containers, self.copied, self.tags = {}, [], []
+        self.loud_questions = []  # inspections that would print Docker's own error for a missing image
 
-    def __call__(self, *args, data=None, output=None, timeout=None):
+    def __call__(self, *args, data=None, output=None, timeout=None, quiet=False):
         if args[0] == "create":
             name = f"c{len(self.containers)}"
             self.containers[name] = args[args.index("none") + 1]
@@ -60,6 +61,8 @@ class Docker:
         if args[:2] == ("image", "tag"):
             self.tags.append(args[3])
         if args[:2] == ("image", "inspect"):
+            if not quiet:
+                self.loud_questions.append(args)
             return json.dumps([self.images[i] for i in args[2:]]).encode()
         return b""
 
@@ -141,6 +144,8 @@ def test_images_are_committed_once_and_the_receipt_is_checked(tmp_path, docker, 
                              ("/opt/seed", ["html/css/a.css", "html/index.php"])]
     assert all(":provisioned-" in tag for tag in docker.tags)
     assert provision() == images and len(installs) == 1
+    # checking the earlier installation never shows Docker's "No such image": provision() explains a miss itself
+    assert not docker.loud_questions
     docker.images[images["DUPLEXCUA_IMAGE_NOTES"]]["Config"] = {"Labels": {}}  # another image under this id
     provision()
     assert len(installs) == 2

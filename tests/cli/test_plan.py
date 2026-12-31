@@ -177,3 +177,17 @@ def test_default_profile_resumes_existing_plans_and_changed_options_do_not():
                     replace(WEB_PROFILE, audio=replace(WEB_PROFILE.audio, keep_audio=True))):
         with pytest.raises(P.PlanError, match="platform_profile_sha256"):
             P.check_resume(saved, {**make_plan(), "platform_profile_sha256": P.digest(profile)})
+
+
+def test_output_is_written_line_by_line_even_into_a_pipe(monkeypatch):
+    """Progress lines must not wait in a buffer when the output is piped, for example into `tee`."""
+    import io
+    import sys
+
+    from duplexcua.cli.main import main
+
+    piped = io.TextIOWrapper(io.BytesIO())
+    assert not piped.line_buffering
+    monkeypatch.setattr(sys, "stdout", piped)
+    assert main(["--version"]) == 0
+    assert piped.line_buffering and piped.buffer.getvalue().startswith(b"duplexcua ")
