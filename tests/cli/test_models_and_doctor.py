@@ -122,7 +122,9 @@ def test_a_session_reports_the_missing_key_by_the_profiles_name(monkeypatch):
     ("protocol: openai_realtime\nmodel: m\nendpoint: wss://x.demo\noptions: {output_voice: alto}\n", "top level"),
     ("protocol: openai_realtime\nmodel: m\nendpoint: wss://x.demo\ntempo: fast\n", "invalid openai_realtime fields"),
     ("protocol: nemotron\nmodel: m\nendpoint: wss://x.demo\ngateway: wss://y.demo\n", "invalid nemotron fields"),
-    ("protocol: openai_realtime\nmodel: m\nendpoint: https://x.demo\n", "WS\\(S\\) URL"),
+    ("protocol: openai_realtime\nmodel: m\nendpoint: https://x.demo\n", "starts with https://.*write wss://"),
+    ("protocol: openai_realtime\nmodel: m\nendpoint: wss://x.demo/v1/realtime?model=m\n", "must not contain a query string"),
+    ("protocol: gemini_live\nmodel: m\nendpoint: x.demo/ws\n", "must be a WebSocket address"),
     ("protocol: openai_realtime\nmodel: m\nendpoint: wss://x.demo\nheaders: {X-A: 5}\n", "headers must map"),
     ("protocol: openai_realtime\nmodel: some-model-without-endpoint\n", "supply the full wss endpoint"),
 ])
@@ -426,3 +428,51 @@ def test_help_texts_and_exit_statuses(capsys, monkeypatch):
 def test_the_console_script_is_installed():
     done = subprocess.run([sys.executable, "-m", "duplexcua.cli", "--help"], capture_output=True, text=True)
     assert done.returncode == 0 and "duplexcua fetch" in done.stdout
+
+
+def test_verbose_doctor_shows_what_the_server_answered_without_the_key(tmp_path, monkeypatch):
+    """A refused handshake is explained in the benchmark's words; --verbose adds the server's own, key masked."""
+    from aiohttp import web
+
+    key = "sk-secret-0123456789"
+
+    async def refuse(request):
+        said = request.headers["Authorization"].split()[-1]
+        return web.json_response({"error": {"message": f"model {request.query['model']} not served for key {said}", "code": "busy"}},
+                                 status=400)
+
+    async def run(verbose):
+        app = web.Application()
+        app.router.add_get("/v1/realtime", refuse)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        site = web.TCPSite(runner, "127.0.0.1", 0)
+        await site.start()
+        port = site._server.sockets[0].getsockname()[1]
+        path = tmp_path / "model.yaml"
+        path.write_text(f"name: m\nprotocol: openai_realtime\nmodel: some-model-id\n"
+                        f"endpoint: ws://127.0.0.1:{port}/v1/realtime\napi_key_env: REFUSED_KEY\n")
+        try:
+            return await probe.handshake(M.load_model_profile(str(path)), verbose=verbose)
+        finally:
+            await runner.cleanup()
+
+    monkeypatch.setenv("REFUSED_KEY", key)
+    quiet = asyncio.run(run(False))
+    assert quiet == {"ok": False, "refused": True, "error": quiet["error"]} and "HTTP 400" in quiet["error"]
+    loud = asyncio.run(run(True))
+    assert loud["error"] == quiet["error"]
+    assert "model some-model-id not served for key ***" in loud["server_text"] and key not in loud["server_text"]
+
+    path = str(tmp_path / "model.yaml")
+
+    async def as_quiet(profile):
+        return quiet
+
+    async def as_loud(profile, verbose):
+        return loud
+
+    told = D.model_checks(path, handshake=as_quiet)[-1]
+    assert "the server said" not in told.detail and "--verbose" in told.fix
+    shown = D.model_checks(path, handshake=as_loud, verbose=True)[-1]
+    assert "the server said: " in shown.detail and "--verbose" not in shown.fix

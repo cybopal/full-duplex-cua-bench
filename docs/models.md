@@ -73,7 +73,7 @@ output_voice: marin               # any further field is an option of the protoc
 ```
 
 - Every field except `name` and `item_cost_cap_usd` is checked by the protocol. An unknown field is an error, and the message names the fields the protocol accepts.
-- `api_key_env` is the name of a variable, never the key. The key is read when a session starts and is not written to any file of a run. Without the field, the protocol reads its default variable; `duplexcua doctor` says which.
+- `api_key_env` is the name of a variable, never the key. The profile is copied into every run directory (`plan.json`), and run directories get shared; a key in the profile would travel with them. `doctor` and `run` refuse a profile whose `api_key_env` looks like a key. The key itself is read from the variable when a session starts and is not written to any file of a run. Without the field, the protocol reads its default variable; `duplexcua doctor` says which.
 - `headers` are stored with the run, in `plan.json`. Do not put secrets there.
 - There is no list of approved models or hosts. What the benchmark cannot know, for example the price of a model, is reported as unknown.
 - `item_cost_cap_usd` is accepted only by `openai_realtime` without an `endpoint`, the one case with known prices. It changes what is scored: see [limits](running.md#limits-and-the-ledger). Limits for a whole run are options of `duplexcua run`, not fields of the profile.
@@ -100,6 +100,14 @@ FAIL     model endpoint  the server refused the credentials (authentication, per
 ```
 
 If the check fails, its message says how far it got: no connection at all (address, network or proxy), an HTTP status from the server (address, model ID or key), or refused credentials (key, permission, balance or spending limit).
+
+The message is written by `doctor` and does not repeat what the server answered, because that text may name your account. When the server refused the connection with an HTTP status, `--verbose` adds its answer: the first 400 characters, on one line, with the key masked.
+
+```text
+FAIL     model endpoint  the endpoint answered the connection request with HTTP 400 (address, model id or key); the server said: {"error":{"message":"The model your-model-id is not available."}}
+```
+
+To read the answer, `doctor` sends the connection request a second time. `--verbose` shows nothing more for a server that sends no answer text, and it does not apply to `gemini_live`, `cascade` and `omni`.
 
 A passing check shows that the session can be set up. It does not exercise a tool call. For `cascade` and `omni` it asks the speech server for its description and the chat server for its model list; it sends no chat request and no audio. Run one item to test the whole path.
 

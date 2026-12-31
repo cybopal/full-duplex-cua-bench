@@ -84,20 +84,46 @@ cp configs/examples/openai_realtime.yaml model.yaml
 export MY_MODEL_API_KEY="your-api-key"
 ```
 
-填写 `model` 和 `endpoint`。配置文件只记录存放密钥的环境变量名（`api_key_env`），不保存密钥本身。使用 `cascade` 或 `omni` 时，还需运行 `uv sync --python 3.12 --extra cascade`。各种情况的细节见[接入智能体](docs/models.md)。
+> [!IMPORTANT]
+> 在 `model.yaml` 中填写 `model` 和 `endpoint`。`api_key_env` 填的是存放密钥的环境变量的名字，这里是 `MY_MODEL_API_KEY`。
+>
+> **不要把密钥本身写进配置文件**。配置文件会被复制到每次运行的结果目录里。
+
+使用 `cascade` 或 `omni` 时，还需运行 `uv sync --python 3.12 --extra cascade`。各种情况的细节见[接入智能体](docs/models.md)。
 
 评测会把用户录音和页面文本发送给你的智能体。按照[数据集许可](docs/data.md#license-in-plain-words)，只有在服务商保护这些数据、不用于训练或其他用途、并在处理后删除的前提下，才可以使用托管服务。
 
-### 5. 运行评测
+### 5. 配置裁判模型
 
-运行所选套件对应的命令。`doctor` 会检查环境，并与智能体建立一次测试会话。测试会话和评测都可能产生费用。
+评分主要由规则完成。少数问题需要有人读记录才能判断：用户改了要求之后，哪个动作算是开始响应；一句提醒有没有起作用；一段语音回答对不对。这些问题由另一个模型来回答，称为裁判（judge）。它是你自己提供的对话模型，与被评测的智能体无关。
+
+```bash
+cp configs/examples/judge.yaml judge.yaml
+export DUPLEXCUA_JUDGE_API_KEY="your-api-key"
+```
+
+> 在 `judge.yaml` 中填写 `endpoint` 和 `model`。任何兼容 OpenAI 的对话接口都可以，例如 `https://api.your-provider.example/v1`。和模型配置一样，`api_key_env` 填的是变量名，不是密钥。
+
+检查裁判是否可用。这会向它发送一次不含评测内容的测试请求。
+
+```bash
+uv run duplexcua doctor --judge judge.yaml          # 在 Mac 上需加 --suite macos
+```
+
+- **只在需要时才调用**。规则每留下一个待定问题，裁判才收到一次请求（证据不足时至多再问三次）；规则能判定的用例不会调用它。在我们的一次运行中，71 个 Web 用例共产生 14 个问题。
+- **不配置裁判，报告不完整**。评测照常进行，但带有待定问题的用例没有结论，报告会标记为 `INCOMPLETE`，受影响的指标不是最终值。之后可以用 `uv run duplexcua score --judge judge.yaml` 补判，不需要重跑评测。
+- **裁判是结果的一部分**。论文使用 GPT-6.1-Terra。报告分数时请注明所用的裁判模型。细节见[评分说明](docs/scoring.md#the-judge)。
+
+### 6. 运行评测
+
+运行所选套件对应的命令。`doctor` 会检查环境，并向智能体和裁判各发送一次测试请求。检查和评测都可能产生费用。
 
 **Web** — 使用英语真人录音运行 10 个测试用例，环境就绪后约需 20 分钟。Web 应用使用已知密码，请仅与可信用户共用主机。
 
 ```bash
 uv run duplexcua env pull web &&
-uv run duplexcua doctor --suite web --model model.yaml &&
-uv run duplexcua run --suite web --model model.yaml --tasks quickstart
+uv run duplexcua doctor --suite web --model model.yaml --judge judge.yaml &&
+uv run duplexcua run --suite web --model model.yaml --judge judge.yaml --tasks quickstart
 ```
 
 **macOS** — 配置虚拟机，在“便笺”（Stickies）中运行一个测试用例。前两条命令下载并导入 23 GB 的镜像，只需执行一次；之后这个测试用例几分钟即可跑完。
@@ -105,11 +131,13 @@ uv run duplexcua run --suite web --model model.yaml --tasks quickstart
 ```bash
 uv run duplexcua env pull macos &&
 uv run duplexcua env up macos &&
-uv run duplexcua doctor --suite macos --model model.yaml &&
-uv run duplexcua run --suite macos --model model.yaml --tasks CTL-ST-01
+uv run duplexcua doctor --suite macos --model model.yaml --judge judge.yaml &&
+uv run duplexcua run --suite macos --model model.yaml --judge judge.yaml --tasks CTL-ST-01
 ```
 
-`run` 会打印报告，并将[执行轨迹和评分](docs/running.md#the-run-directory)保存在 `runs/` 下。Web 报告显示 `10 with a result` 或 macOS 报告显示 `1 with a result`，表示所有测试用例都已跑完。若仍有待判定的结果，可[用裁判模型对已有记录补评](docs/scoring.md#the-judge)。
+如果 `doctor` 报告模型端点拒绝了连接，请加上 `--verbose` 再运行一次。它会打印服务端给出的原因，例如模型 ID 不存在或服务暂时不可用。这段文字来自服务端，可能包含你的账号信息，分享输出前请先看一遍。
+
+`run` 会打印报告，并将[执行轨迹和评分](docs/running.md#the-run-directory)保存在 `runs/` 下。Web 报告显示 `10 with a result` 或 macOS 报告显示 `1 with a result`，表示所有测试用例都已跑完；显示 `Status: complete`，表示没有待定的问题。
 
 要比较不同智能体的表现，请运行[完整的 Web 套件](docs/running.md#run-a-full-suite)或[当前支持的全部 macOS 测试用例](docs/environments/macos.md#running-a-scored-trial)。
 

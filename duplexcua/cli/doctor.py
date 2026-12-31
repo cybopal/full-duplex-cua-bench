@@ -282,8 +282,9 @@ def environment_checks(env_root: str | None = None, which: Callable[[str], str |
 
 
 def model_checks(path: str, probe: bool = True, handshake: Callable[..., Any] | None = None,
-                 *, suite: str = "web") -> list[Check]:
-    """The model profile, its credentials and, with ``probe``, one protocol handshake."""
+                 *, suite: str = "web", verbose: bool = False) -> list[Check]:
+    """The model profile, its credentials and, with ``probe``, one protocol handshake. With ``verbose``, a
+    refused handshake is reported with the server's own answer."""
     try:
         profile = model_profile.load_model_profile(path)
     except model_profile.ProfileError as exc:
@@ -313,13 +314,20 @@ def model_checks(path: str, probe: bool = True, handshake: Callable[..., Any] | 
         return out + [Check("model endpoint", WARN, "not contacted: the profile points at a placeholder host")]
     if handshake is None:
         from .probe import handshake
-    result = asyncio.run(handshake(profile))
+    result = asyncio.run(handshake(profile, verbose=True) if verbose else handshake(profile))
     if result["ok"]:
         out.append(Check("model endpoint", OK, f"session configured at {result['endpoint']} (model {result['model']})"))
-    else:
-        out.append(Check("model endpoint", FAIL, result["error"],
-                         "Check the endpoint, the model id and the key in the profile; charges may apply to a "
-                         "successful handshake."))
+        return out
+    message, hint = result["error"], ("Check the endpoint, the model id and the key in the profile; charges may "
+                                      "apply to a successful handshake.")
+    if result.get("server_text"):
+        message += f"; the server said: {result['server_text']}"
+    elif result.get("refused") and verbose:
+        message += "; the server gave no reason"
+    elif result.get("refused"):
+        hint += (" Run again with --verbose to see the reason the server gave; it may name your account, so read "
+                 "it before you share the output.")
+    out.append(Check("model endpoint", FAIL, message, hint))
     return out
 
 
@@ -385,7 +393,7 @@ def macos_checks(env_root: str | None) -> list[Check]:
 def doctor(suite: str, *, model: str | None = None, data: str | None = None, revision: str | None = None,
            env_root: str | None = None, probe: bool = True, run: Callable[..., str] | None = None,
            handshake: Callable[..., Any] | None = None, judge: str | None = None, base_port: int | None = None,
-           subnet: str | None = None) -> list[Check]:
+           subnet: str | None = None, verbose: bool = False) -> list[Check]:
     """Every check for running ``suite`` on this host."""
     checks = [Check("python", OK if sys.version_info >= (3, 12) else FAIL, platform.python_version(),
                     None if sys.version_info >= (3, 12) else "Use Python 3.12 or newer.")]
@@ -400,7 +408,7 @@ def doctor(suite: str, *, model: str | None = None, data: str | None = None, rev
         checks += host_checks() + docker_checks(run) + requirement_checks(data, env_root, base_port, subnet, run)
         checks += dataset_checks(suite, data, revision) + environment_checks(env_root)
     if model is not None:
-        checks += model_checks(model, probe, handshake, suite=suite)
+        checks += model_checks(model, probe, handshake, suite=suite, verbose=verbose)
     else:
         checks.append(Check("model profile", WARN, "not checked", "Pass --model MODEL.yaml to check your model."))
     return checks + [judge_check(judge, probe)]

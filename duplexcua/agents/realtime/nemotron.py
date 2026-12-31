@@ -44,7 +44,7 @@ from ...api import (AgentEvent, AudioEnd, AudioFormat, AudioOut, FrameLog, Obser
                     PlaybackProbe, ProviderError, ResponseDone, ResponseStarted, SessionClosed, SessionConfig,
                     SessionError, SessionInfo, SessionRecord, SpeechStarted, SpeechStopped, ToolCall, ToolCallEvent,
                     ToolDelivery, ToolResult, ToolSpec, TrialPolicy, Usage, text_of)
-from ..auth import PROFILE_FIELDS, auth_headers, key_variable, validate_auth
+from ..auth import PROFILE_FIELDS, auth_headers, endpoint_problem, key_variable, validate_auth
 from ..base import BaseSession
 from ..transport import ConnectError, WebSocketTransport
 
@@ -110,7 +110,7 @@ def validate_profile(profile: Mapping[str, Any]) -> None:
                          f"{sorted(PROFILE_FIELDS)}")
     parsed = urlsplit(profile["endpoint"])
     if parsed.scheme not in ("ws", "wss") or not parsed.hostname or parsed.username is not None:
-        raise ValueError("endpoint must be a credential-free WS(S) URL")
+        raise ValueError(endpoint_problem(profile["endpoint"], query=True))
     validate_auth(profile)
 
 

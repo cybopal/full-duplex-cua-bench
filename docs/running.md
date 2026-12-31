@@ -11,7 +11,7 @@ Run commands from the repository root after [installation](../README.md#quicksta
 | List items, show one | `duplexcua tasks list [--suite S] [--lang L] [--tasks SPEC]`, `duplexcua tasks show ITEM` |
 | Get, start, inspect, reset and remove the applications | `duplexcua env pull web`, `env up web`, `env status web`, `env reset web`, `env down web` |
 | Get and prepare the macOS virtual machine | `duplexcua env pull macos`, `env up macos`, `env status macos` |
-| Check the host, a model profile and a judge profile | `duplexcua doctor [--model FILE] [--judge FILE] [--no-probe]` |
+| Check the host, a model profile and a judge profile | `duplexcua doctor [--model FILE] [--judge FILE] [--no-probe] [--verbose]` |
 | Run trials and score them | `duplexcua run --model FILE --tasks SPEC [--lang en\|zh] [--voice human\|synthetic] [--judge FILE] [--out DIR]` |
 | Continue a run | the same command with `--out DIR --resume` |
 | Run without scoring | `duplexcua run ... --no-score` |
@@ -304,6 +304,7 @@ Some protocols vary a rule because their service works differently. For example,
 | `This looks like an earlier dataset layout` | The revision does not belong to this version of `duplexcua`; fetch the matching one |
 | `still points at a placeholder host` | Replace the `*.example` address in the model profile |
 | `the environment variable ... is not set` | Export the key under the name the profile gives in `api_key_env` |
+| `the endpoint answered the connection request with HTTP ...` | Run `doctor` again with `--verbose` to see [the reason the server gave](models.md#check-the-connection) |
 | `No Web environment package on this host yet` | `uv run duplexcua env pull web` |
 | `the selected items need application(s) that are not deployed` | Once all runs on this deployment finish, run `uv run duplexcua env down web` followed by `uv run duplexcua env up web` |
 | `all predefined address pools have been fully subnetted`, `port is already allocated`, an application is `not ready` | See [Web environment](environments/web.md#troubleshooting) |

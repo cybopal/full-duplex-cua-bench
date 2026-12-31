@@ -129,6 +129,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--revision", metavar="REV", help="dataset revision this host is expected to hold")
     p.add_argument("--judge", metavar="JUDGE.yaml", help="judge profile to check")
     p.add_argument("--no-probe", action="store_true", help="do not contact the model endpoint and the judge")
+    p.add_argument("--verbose", action="store_true",
+                   help="when the model endpoint refuses the connection, show the reason the server gave")
     p.add_argument("--base-port", type=int, metavar="PORT", help="first host port you will deploy on (default: 26100)")
     p.add_argument("--subnet", metavar="CIDR", help="private IPv4 range you will deploy in (default: Docker picks)")
     p.add_argument("--protocols", action="store_true", help="list the protocols a model profile can name, and exit")
@@ -265,7 +267,8 @@ def _doctor(a: argparse.Namespace) -> int:
               "docs/models.md says which one fits your model.")
         return 0
     checks = doctor.doctor(a.suite, model=a.model, data=a.data, revision=a.revision, env_root=a.env_dir,
-                           probe=not a.no_probe, judge=a.judge, base_port=a.base_port, subnet=a.subnet)
+                           probe=not a.no_probe, judge=a.judge, base_port=a.base_port, subnet=a.subnet,
+                           verbose=a.verbose)
     if a.json:
         print(json.dumps([c.__dict__ for c in checks], indent=2))
     else:

@@ -3,8 +3,10 @@ tool, close. No benchmark content, no audio and no page is sent; nothing is scor
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from typing import Any, Callable
 
+from duplexcua.agents.transport import recording_refusals
 from duplexcua.api import AgentSession, SessionConfig, SessionError, ToolSpec
 from duplexcua.runner.model_profile import ModelProfile
 
@@ -16,7 +18,7 @@ START_TIMEOUT_S, CLOSE_TIMEOUT_S = 35.0, 10.0
 
 def failure_text(exc: BaseException) -> str:
     """Why a handshake failed, in words that never repeat the provider's message (it may quote credentials or
-    account details)."""
+    account details). ``doctor --verbose`` shows that message next to these words."""
     status = getattr(exc, "status", None)
     kind = getattr(exc, "kind", None)
     if isinstance(exc, SessionError) and "is not set" in str(exc):
@@ -41,19 +43,31 @@ def failure_text(exc: BaseException) -> str:
     return f"the session setup failed ({type(exc).__name__})"
 
 
-async def handshake(profile: ModelProfile, session_factory: Callable[[], AgentSession] | None = None) -> dict[str, Any]:
+async def handshake(profile: ModelProfile, session_factory: Callable[[], AgentSession] | None = None,
+                    *, verbose: bool = False) -> dict[str, Any]:
     """Start and close one session. Returns ``{"ok": True, "model", "endpoint", "tools"}`` or
-    ``{"ok": False, "error"}``."""
+    ``{"ok": False, "error", "refused"}``; ``refused`` says that the server answered the connection request
+    with an HTTP error. With ``verbose``, a refusal also carries ``server_text``, the server's own answer."""
     try:
         session = (session_factory or profile.create_session)()
     except Exception as exc:
-        return {"ok": False, "error": failure_text(exc)}
+        return {"ok": False, "error": failure_text(exc), "refused": False}
+    with recording_refusals() if verbose else contextlib.nullcontext([]) as notes:
+        return await _start_and_close(session, notes)
+
+
+async def _start_and_close(session: AgentSession, notes: list[str]) -> dict[str, Any]:
     try:
         record = await asyncio.wait_for(session.start(SessionConfig(
             instructions=PROBE_INSTRUCTIONS, tools=(PROBE_TOOL,), initial_observation=None)), START_TIMEOUT_S)
         return {"ok": True, "model": record.model, "endpoint": record.endpoint, "tools": list(record.tools)}
     except Exception as exc:
-        return {"ok": False, "error": failure_text(exc)}
+        refused = (isinstance(exc, SessionError) and exc.where == "connect"
+                   and isinstance(getattr(exc, "status", None), int))
+        failure = {"ok": False, "error": failure_text(exc), "refused": refused}
+        if text := next((note for note in reversed(notes) if note), ""):
+            failure["server_text"] = text
+        return failure
     finally:
         try:
             await asyncio.wait_for(session.close(), CLOSE_TIMEOUT_S)

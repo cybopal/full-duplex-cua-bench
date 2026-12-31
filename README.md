@@ -84,20 +84,46 @@ cp configs/examples/openai_realtime.yaml model.yaml
 export MY_MODEL_API_KEY="your-api-key"
 ```
 
-Set `model` and `endpoint`. The profile holds the name of the key variable (`api_key_env`), never the key. For `cascade` and `omni`, also run `uv sync --python 3.12 --extra cascade`. [Connect your agent](docs/models.md) covers each case.
+> [!IMPORTANT]
+> In `model.yaml`, set `model` and `endpoint`. `api_key_env` is the name of the environment variable that holds the key, here `MY_MODEL_API_KEY`.
+>
+> **Never write the key itself into the profile.** The profile is copied into every run directory.
+
+For `cascade` and `omni`, also run `uv sync --python 3.12 --extra cascade`. [Connect your agent](docs/models.md) covers each case.
 
 The benchmark sends recorded speech and page text to your agent. The [dataset license](docs/data.md#license-in-plain-words) allows a hosted provider only if it protects these inputs, does not train on or reuse them, and deletes them afterwards.
 
-### 5. Run an evaluation
+### 5. Set up the judge
 
-Run the commands for your suite. `doctor` checks the environment and opens a test session with your agent. Both the check and the evaluation may incur charges.
+Most of the scoring is done by rules. A few questions need a reader: which action was the first response to a changed request, whether a reminder helped, whether a spoken answer was correct. A second model, the judge, answers these. It is a chat model that you provide, separate from the agent.
+
+```bash
+cp configs/examples/judge.yaml judge.yaml
+export DUPLEXCUA_JUDGE_API_KEY="your-api-key"
+```
+
+> In `judge.yaml`, set `endpoint` and `model`. Any OpenAI-compatible chat endpoint works, for example `https://api.your-provider.example/v1`. As in the model profile, `api_key_env` is the name of the variable, not the key.
+
+Check the judge. This sends it one test request without benchmark content.
+
+```bash
+uv run duplexcua doctor --judge judge.yaml          # on a Mac, add --suite macos
+```
+
+- **It is asked only when needed.** The judge gets one request for each question the rules leave open (up to three more when it finds the evidence insufficient), and none for an item the rules decide. In one of our runs, 71 Web items led to 14 questions.
+- **Without a judge the report is incomplete.** The trials run as usual, but items with an open question stay undecided, the report is marked `INCOMPLETE` and the affected metrics are not final. You can add the judge afterwards with `uv run duplexcua score --judge judge.yaml`; the trials are not repeated.
+- **The judge is part of the result.** The paper used GPT-6.1-Terra. Name your judge model when you report numbers. [Scoring](docs/scoring.md#the-judge) has the details.
+
+### 6. Run an evaluation
+
+Run the commands for your suite. `doctor` checks the environment and sends one test request each to your agent and to the judge. The checks and the evaluation may incur charges.
 
 **Web** — Run 10 items with recorded English speech (about 20 minutes after setup). The apps use known passwords, so share the host only with people you trust.
 
 ```bash
 uv run duplexcua env pull web &&
-uv run duplexcua doctor --suite web --model model.yaml &&
-uv run duplexcua run --suite web --model model.yaml --tasks quickstart
+uv run duplexcua doctor --suite web --model model.yaml --judge judge.yaml &&
+uv run duplexcua run --suite web --model model.yaml --judge judge.yaml --tasks quickstart
 ```
 
 **macOS** — Set up the virtual machine and run one item in Stickies. The first two commands download and import the 23 GB image once; the trial then takes a few minutes.
@@ -105,11 +131,13 @@ uv run duplexcua run --suite web --model model.yaml --tasks quickstart
 ```bash
 uv run duplexcua env pull macos &&
 uv run duplexcua env up macos &&
-uv run duplexcua doctor --suite macos --model model.yaml &&
-uv run duplexcua run --suite macos --model model.yaml --tasks CTL-ST-01
+uv run duplexcua doctor --suite macos --model model.yaml --judge judge.yaml &&
+uv run duplexcua run --suite macos --model model.yaml --judge judge.yaml --tasks CTL-ST-01
 ```
 
-`run` prints a report and saves [traces and scores](docs/running.md#the-run-directory) under `runs/`. Look for `10 with a result` on Web or `1 with a result` on macOS to confirm that every trial finished. If any questions are pending, [score the saved run with a judge](docs/scoring.md#the-judge).
+If `doctor` reports that the model endpoint refused the connection, run it again with `--verbose`. It then prints the reason the server gave, for example that the model ID is unknown or that the service is unavailable. This text comes from the server and may name your account, so read it before you share the output.
+
+`run` prints a report and saves [traces and scores](docs/running.md#the-run-directory) under `runs/`. Look for `10 with a result` on Web or `1 with a result` on macOS to confirm that every trial finished, and for `Status: complete` to confirm that no question is left open.
 
 To compare agents, run the [full Web suite](docs/running.md#run-a-full-suite) or [all supported macOS items](docs/environments/macos.md#running-a-scored-trial).
 

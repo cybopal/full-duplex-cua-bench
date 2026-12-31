@@ -7,7 +7,9 @@ protocol: openai_realtime
 model: your-model-id             # the model's name as the server knows it
 endpoint: wss://your-server.example/v1/realtime   # where the server listens; for OpenAI itself,
                                                   # wss://api.openai.com/v1/realtime
-api_key_env: MY_MODEL_API_KEY    # the NAME of the environment variable that holds your key; a server that
-                                 # checks no key still needs the variable set to any non-empty value
+api_key_env: MY_MODEL_API_KEY    # NOT the key: the NAME of the environment variable that holds it. Set the key
+                                 # with `export MY_MODEL_API_KEY=...`. This file is copied into every run
+                                 # directory, so the key must not be in it. A server that checks no key still
+                                 # needs the variable set to any non-empty value.
 # output_voice: marin            # optional: the name of a voice the server offers (OpenAI's own include marin
                                  # and cedar). Left out, the server speaks with its default voice.

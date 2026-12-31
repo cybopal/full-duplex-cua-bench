@@ -48,7 +48,7 @@ from ...api import (AgentEvent, AudioFormat, AudioOut, FrameLog, InputTranscript
                     OutputInterrupted, OutputTranscript, PlaybackProbe, ProviderError, ResponseDone, ResponseStarted,
                     SessionConfig, SessionError, SessionInfo, SessionRecord, SpeechStarted, SpeechStopped, ToolCall,
                     ToolCallCancelled, ToolCallEvent, ToolDelivery, ToolResult, ToolSpec, TrialPolicy, Usage, text_of)
-from ..auth import PROFILE_FIELDS, auth_headers, key_variable, validate_auth
+from ..auth import PROFILE_FIELDS, auth_headers, endpoint_problem, key_variable, validate_auth
 from ..base import BaseSession
 from ..transport import ConnectError, proxy_for
 
@@ -100,7 +100,7 @@ def validate_profile(profile: Mapping[str, Any]) -> None:
         parsed = urlsplit(profile["endpoint"])
         if (parsed.scheme not in ("ws", "wss") or not parsed.hostname or parsed.username is not None
                 or re.search(r"[\s\\?#{}\x00-\x1f\x7f]", profile["endpoint"])):
-            raise ValueError("endpoint must be a credential-free WS(S) URL without query or fragment")
+            raise ValueError(endpoint_problem(profile["endpoint"]))
     if profile.get("page", PAGE_CHANNELS[0]) not in PAGE_CHANNELS:
         raise ValueError(f"page must be one of {PAGE_CHANNELS}")
     validate_auth(profile)

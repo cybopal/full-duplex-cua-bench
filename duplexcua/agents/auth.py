@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import re
 from typing import Any, Mapping
+from urllib.parse import urlsplit
 
 DEFAULT_AUTH_HEADER = "Authorization"
 DEFAULT_AUTH_FORMAT = "Bearer {key}"
@@ -55,3 +56,23 @@ def auth_headers(profile: Mapping[str, Any], key: str | None) -> dict[str, str]:
         template = profile.get("auth_format", DEFAULT_AUTH_FORMAT)
         headers[profile.get("auth_header", DEFAULT_AUTH_HEADER)] = template.replace(KEY_PLACEHOLDER, key)
     return headers
+
+
+def endpoint_problem(endpoint: str, *, query: bool = False) -> str:
+    """What is wrong with a realtime ``endpoint`` a protocol refused, in words a profile's author can act on.
+    ``query``: the protocol accepts a query string."""
+    parsed = urlsplit(endpoint)
+    if parsed.scheme in ("http", "https"):
+        return (f"endpoint starts with {parsed.scheme}://, but a realtime endpoint is a WebSocket address: write "
+                f"{'wss' if parsed.scheme == 'https' else 'ws'}:// and the path of the realtime interface, for "
+                f"example wss://your-server.example/v1/realtime")
+    if parsed.scheme not in ("ws", "wss") or not parsed.hostname:
+        return "endpoint must be a WebSocket address such as wss://your-server.example/v1/realtime"
+    if parsed.username is not None:
+        return "endpoint must not contain a user name or password; the key goes into the variable api_key_env names"
+    if not query and "?" in endpoint:
+        return ("endpoint must not contain a query string (the part from '?' on): leave it out, the model is taken "
+                "from the profile's model field")
+    if not query and "#" in endpoint:
+        return "endpoint must not contain a fragment (the part from '#' on)"
+    return "endpoint contains a space or another character a WebSocket address cannot have"

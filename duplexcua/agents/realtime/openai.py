@@ -31,7 +31,7 @@ from ...api import (AgentEvent, AudioEnd, AudioFormat, AudioOut, ContentBlock, F
                     ResponseStarted, SessionClosed, SessionConfig, SessionError, SessionInfo, SessionRecord,
                     SpeechStarted, SpeechStopped, ToolCall, ToolCallEvent, ToolDelivery, ToolResult, ToolSpec, TrialPolicy,
                     Usage, text_of)
-from ..auth import PROFILE_FIELDS, auth_headers, key_variable, validate_auth
+from ..auth import PROFILE_FIELDS, auth_headers, endpoint_problem, key_variable, validate_auth
 from ..base import BaseSession
 from ..transport import ConnectError, RedirectRefused, WebSocketTransport
 
@@ -88,7 +88,7 @@ def check_endpoint(endpoint: str) -> None:
     parsed = urlsplit(endpoint)
     if (parsed.scheme not in ("ws", "wss") or not parsed.hostname or parsed.username is not None
             or parsed.port == 0 or re.search(r"[\s\\?#{}\x00-\x1f\x7f]", endpoint)):
-        raise ValueError("Realtime endpoint must be a credential-free WS(S) URL without query or fragment")
+        raise ValueError(endpoint_problem(endpoint))
 
 
 def create(profile: Mapping[str, Any], *, frame_log: FrameLog | None = None,

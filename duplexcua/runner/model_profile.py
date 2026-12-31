@@ -96,7 +96,8 @@ def _env_name(data: Mapping[str, Any], path: Path) -> str | None:
     name = _text(data, "api_key_env", path)
     if name is not None and not ENV_NAME.fullmatch(name):
         raise ProfileError(f"{path}: api_key_env is the NAME of an environment variable (for example "
-                           f"MY_MODEL_API_KEY), not the key itself")
+                           f"MY_MODEL_API_KEY), not the key itself. Write the name there and export the key under it: the "
+                           f"profile is copied into every run directory, so a key in it would be stored with the results")
     return name
 
 

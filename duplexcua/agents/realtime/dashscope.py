@@ -25,7 +25,7 @@ from typing import Any, Callable, Mapping, Sequence
 from urllib.parse import quote, urlsplit
 
 from ...api import FrameLog, PlaybackProbe, SessionError
-from ..auth import auth_headers, key_variable
+from ..auth import auth_headers, endpoint_problem, key_variable
 from ..base import BaseSession
 from ..transport import ConnectError, RedirectRefused, WebSocketTransport
 
@@ -180,7 +180,7 @@ def validate_profile(profile: Mapping[str, Any], protocol: str, optional: Sequen
         parsed = urlsplit(profile["endpoint"])
         if (parsed.scheme not in ("ws", "wss") or not parsed.hostname or parsed.username is not None
                 or re.search(r"[\s\\?#{}\x00-\x1f\x7f]", profile["endpoint"])):
-            raise ValueError("endpoint must be a credential-free WS(S) URL without query or fragment")
+            raise ValueError(endpoint_problem(profile["endpoint"]))
     elif not re.fullmatch(r"[A-Za-z0-9.-]+", profile["host"]):
         raise ValueError("host must be a bare host name")
     if profile.get("page", PAGE_CHANNELS[0]) not in PAGE_CHANNELS:

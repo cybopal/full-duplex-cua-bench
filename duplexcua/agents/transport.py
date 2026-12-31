@@ -2,10 +2,14 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import contextlib
+import contextvars
 import ipaddress
 import json
+import os
 import urllib.request
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Iterator, Mapping
 from urllib.parse import urlsplit
 
 from ..api import FrameLog
@@ -49,6 +53,23 @@ class ConnectError(Exception):
     def __init__(self, message: str, status: int | None = None, headers: Mapping[str, str] | None = None):
         super().__init__(message)
         self.status, self.headers = status, dict(headers or {})
+
+
+REFUSAL_TEXT_LIMIT = 400
+_refusals: contextvars.ContextVar[list[str] | None] = contextvars.ContextVar("refusals", default=None)
+
+
+@contextlib.contextmanager
+def recording_refusals() -> Iterator[list[str]]:
+    """Collect what servers answer when they refuse a handshake inside this block: the body of the HTTP answer,
+    as text. Off by default, because reading the body costs a second request and the text is the server's own
+    and may name the account."""
+    notes: list[str] = []
+    token = _refusals.set(notes)
+    try:
+        yield notes
+    finally:
+        _refusals.reset(token)
 
 
 class RedirectRefused(Exception):
@@ -100,9 +121,38 @@ class WebSocketTransport:
             await self._http.close()
             raise
         except Exception as exc:
+            notes = _refusals.get()
+            if notes is not None and isinstance(getattr(exc, "status", None), int):
+                notes.append(await self._refusal_text(route))
             await self._http.close()
             raise ConnectError(f"{type(exc).__name__}: {exc}", getattr(exc, "status", None),
                                getattr(exc, "headers", None)) from None
+
+    async def _refusal_text(self, route: Mapping[str, Any]) -> str:
+        """The body of the HTTP answer that refused the handshake, on one line, shortened and without the
+        values of the request headers (the key). The WebSocket client drops the body, so the
+        handshake is sent once more as an ordinary request. Empty when it cannot be read."""
+        get = getattr(self._http, "get", None)
+        if get is None:
+            return ""
+        parts = urlsplit(self.url)
+        url = parts._replace(scheme=PROXY_SCHEMES.get(parts.scheme, parts.scheme)).geturl()
+        headers = {**self.headers, "Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13",
+                   "Sec-WebSocket-Key": base64.b64encode(os.urandom(16)).decode()}
+        try:
+            async with asyncio.timeout(10):
+                async with get(url, headers=headers, allow_redirects=False, **route) as response:
+                    if response.status < 400:
+                        return ""
+                    raw = await response.content.read(4096)
+        except Exception:
+            return ""
+        text = " ".join(raw.decode("utf-8", "replace").split())
+        private = list(self.headers.values())
+        private += [piece for value in list(private) for piece in value.split()]
+        for value in sorted({v for v in private if len(v) >= 8}, key=len, reverse=True):
+            text = text.replace(value, "***")
+        return text[:REFUSAL_TEXT_LIMIT]
 
     async def send(self, event: Mapping[str, Any]) -> None:
         async with self._send_lock:
