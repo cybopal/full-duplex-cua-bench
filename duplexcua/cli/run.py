@@ -9,6 +9,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
+from duplexcua.agents.transport import recording_refusals
 from duplexcua.api import AgentSession
 from duplexcua.runner import model_profile
 from duplexcua.runner.batch import LEDGER_FILE, RUN_FILE, Batch, BatchError, run_lock
@@ -289,7 +290,8 @@ def run(*, suite: str, model: str, tasks: str, language: str = "en", voice: str 
                           effect_field_tiers=dataset.effect_field_tiers(suite) if suite == "web" else None,
                           meta=meta, profile=platform_profile, limits=limits, log=log, credential_env=variable)
             try:
-                result = batch.run(resume=resume)
+                with recording_refusals():  # a refused connection is reported with the server's own reason
+                    result = batch.run(resume=resume)
             except BatchError as exc:
                 check = "doctor --suite macos" if suite == "macos" else "env status web"
                 raise UserError(str(exc), f"The run can be continued with --resume once the environment works: "

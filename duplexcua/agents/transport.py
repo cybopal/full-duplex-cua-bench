@@ -55,15 +55,16 @@ class ConnectError(Exception):
         self.status, self.headers = status, dict(headers or {})
 
 
-REFUSAL_TEXT_LIMIT = 400
+REFUSAL_TEXT_LIMIT = 2000
 _refusals: contextvars.ContextVar[list[str] | None] = contextvars.ContextVar("refusals", default=None)
 
 
 @contextlib.contextmanager
 def recording_refusals() -> Iterator[list[str]]:
     """Collect what servers answer when they refuse a handshake inside this block: the body of the HTTP answer,
-    as text. Off by default, because reading the body costs a second request and the text is the server's own
-    and may name the account."""
+    as text. It is also added to the message of the :class:`ConnectError`. Off by default, because reading the
+    body costs a second request and the text is the server's own and may name the account. A run turns it on:
+    its failure records are the user's own, and the server's words are what explains a refusal."""
     notes: list[str] = []
     token = _refusals.set(notes)
     try:
@@ -121,16 +122,17 @@ class WebSocketTransport:
             await self._http.close()
             raise
         except Exception as exc:
-            notes = _refusals.get()
+            notes, said = _refusals.get(), ""
             if notes is not None and isinstance(getattr(exc, "status", None), int):
-                notes.append(await self._refusal_text(route))
+                said = await self._refusal_text(route)
+                notes.append(said)
             await self._http.close()
-            raise ConnectError(f"{type(exc).__name__}: {exc}", getattr(exc, "status", None),
-                               getattr(exc, "headers", None)) from None
+            raise ConnectError(f"{type(exc).__name__}: {exc}" + (f"; the server said: {said}" if said else ""),
+                               getattr(exc, "status", None), getattr(exc, "headers", None)) from None
 
     async def _refusal_text(self, route: Mapping[str, Any]) -> str:
-        """The body of the HTTP answer that refused the handshake, on one line, shortened and without the
-        values of the request headers (the key). The WebSocket client drops the body, so the
+        """The body of the HTTP answer that refused the handshake, in the server's own words: on one line,
+        at most ``REFUSAL_TEXT_LIMIT`` characters, and without the values of the request headers (the key). The WebSocket client drops the body, so the
         handshake is sent once more as an ordinary request. Empty when it cannot be read."""
         get = getattr(self._http, "get", None)
         if get is None:

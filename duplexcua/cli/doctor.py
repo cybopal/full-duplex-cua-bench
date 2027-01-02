@@ -318,12 +318,14 @@ def model_checks(path: str, probe: bool = True, handshake: Callable[..., Any] | 
         from .probe import handshake
     result = asyncio.run(handshake(profile, verbose=True) if verbose else handshake(profile))
     if result["ok"]:
-        out.append(Check("model endpoint", OK, f"session configured at {result['endpoint']} (model {result['model']})"))
+        # the address as the profile gives it: a session may add the model to it as a query
+        address = profile.fields.get("endpoint") or str(result["endpoint"]).split("?", 1)[0]
+        out.append(Check("model endpoint", OK, f"session configured at {address} (model {result['model']})"))
         return out
     message, hint = result["error"], ("Check the endpoint, the model id and the key in the profile; charges may "
                                       "apply to a successful handshake.")
     if result.get("server_text"):
-        message += f"; the server said: {result['server_text']}"
+        message += f"; {result['server_text']}"
     elif result.get("refused") and verbose:
         message += "; the server gave no reason"
     elif result.get("refused"):
@@ -392,11 +394,16 @@ def macos_checks(env_root: str | None) -> list[Check]:
     return checks
 
 
-def doctor(suite: str, *, model: str | None = None, data: str | None = None, revision: str | None = None,
+def doctor(suite: str | None, *, model: str | None = None, data: str | None = None, revision: str | None = None,
            env_root: str | None = None, probe: bool = True, run: Callable[..., str] | None = None,
            handshake: Callable[..., Any] | None = None, judge: str | None = None, base_port: int | None = None,
            subnet: str | None = None, verbose: bool = False) -> list[Check]:
-    """Every check for running ``suite`` on this host."""
+    """Every check for running ``suite`` on this host. Without a suite: the model and judge profiles that were
+    given, and nothing about the host; without those either, the Web suite."""
+    if suite is None and (model is not None or judge is not None):
+        checks = model_checks(model, probe, handshake, suite="", verbose=verbose) if model is not None else []
+        return checks + ([judge_check(judge, probe)] if judge is not None else [])
+    suite = suite or "web"
     checks = [Check("python", OK if sys.version_info >= (3, 12) else FAIL, platform.python_version(),
                     None if sys.version_info >= (3, 12) else "Use Python 3.12 or newer.")]
     if suite == "macos":

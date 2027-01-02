@@ -466,7 +466,8 @@ def test_verbose_doctor_shows_what_the_server_answered_without_the_key(tmp_path,
     assert quiet == {"ok": False, "refused": True, "error": quiet["error"]} and "HTTP 400" in quiet["error"]
     loud = asyncio.run(run(True))
     assert loud["error"] == quiet["error"]
-    assert "model some-model-id not served for key ***" in loud["server_text"] and key not in loud["server_text"]
+    assert loud["server_text"].startswith("the server said: ") and key not in loud["server_text"]
+    assert "model some-model-id not served for key ***" in loud["server_text"]
 
     path = str(tmp_path / "model.yaml")
 
@@ -480,3 +481,38 @@ def test_verbose_doctor_shows_what_the_server_answered_without_the_key(tmp_path,
     assert "the server said" not in told.detail and "--verbose" in told.fix
     shown = D.model_checks(path, handshake=as_loud, verbose=True)[-1]
     assert "the server said: " in shown.detail and "--verbose" not in shown.fix
+
+
+def test_doctor_without_a_suite_checks_only_the_profiles_it_was_given(tmp_path, monkeypatch):
+    """`doctor --judge judge.yaml` on a Mac must not fail on the Docker checks of the Web suite."""
+    monkeypatch.setenv("DEMO_KEY", KEY)
+    model = str(write(tmp_path / "m.yaml", "protocol: openai_realtime\nmodel: some-model\n"
+                                           "endpoint: wss://voice.demo/v1/realtime\napi_key_env: DEMO_KEY\n"))
+
+    async def accepted(profile):
+        return {"ok": True, "model": "some-model", "endpoint": "wss://voice.demo/v1/realtime?model=some-model",
+                "tools": ["observe"]}
+
+    def no_docker(*args, **kwargs):
+        raise AssertionError("the host was checked")
+
+    only_model = D.doctor(None, model=model, handshake=accepted, run=no_docker)
+    assert [c.name for c in only_model] == ["model profile", "model key", "model endpoint"]
+    # the address is shown as the profile gives it, without the query the session adds
+    assert only_model[-1].detail == "session configured at wss://voice.demo/v1/realtime (model some-model)"
+    # a server that accepts the connection and then rejects the key: --verbose shows its words, without the key
+    class Rejecting:
+        async def start(self, config):
+            raise SessionError(f"setup error: Incorrect API key provided: {KEY}", "quota", where="setup")
+
+        async def close(self):
+            pass
+
+    profile = M.load_model_profile(model)
+    quiet = asyncio.run(probe.handshake(profile, Rejecting))
+    assert quiet["refused"] and "server_text" not in quiet
+    loud = asyncio.run(probe.handshake(profile, Rejecting, verbose=True))
+    assert loud["server_text"] == "details: setup error: Incorrect API key provided: ***"
+    only_judge = D.doctor(None, judge="off", probe=False, run=no_docker)
+    assert [c.name for c in only_judge] == ["judge"]
+    assert build_parser().parse_args(["doctor", "--judge", "j.yaml"]).suite is None

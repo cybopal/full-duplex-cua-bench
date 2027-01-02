@@ -104,7 +104,7 @@ export DUPLEXCUA_JUDGE_API_KEY="your-api-key"
 
 > 在 `judge.yaml` 中填写 `endpoint` 和 `model`。任何兼容 OpenAI 的对话接口都可以，例如 `https://api.your-provider.example/v1`。和模型配置一样，`api_key_env` 填的是变量名，不是密钥。
 
-检查裁判是否可用。这会向它发送一次不含评测内容的测试请求。在 Mac 上需加 `--suite macos`。
+检查裁判是否可用。这会向它发送一次不含评测内容的测试请求。
 
 ```bash
 uv run duplexcua doctor --judge judge.yaml

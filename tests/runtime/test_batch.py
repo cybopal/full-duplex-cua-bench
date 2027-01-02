@@ -456,3 +456,20 @@ def test_engine_startup_failure_is_scrubbed_and_has_frames(tmp_path, monkeypatch
     record, = failures(run_dir, item)
     assert "sensitive-value" not in json.dumps(record)
     assert record["traceback"] == ["session.py:1 in start"]
+
+
+def test_the_next_attempt_waits_after_a_failure_of_the_models_session(tmp_path, retry_waits):
+    """A provider that closes or refuses sessions is often in the same state a few seconds later, and may hold
+    repeated failed sessions against the account. A failure on this host is tried again at once."""
+    from dataclasses import replace
+
+    closed = replace(INVALID, provider=True)
+    limited = replace(LIMITED, provider=True, rate_limit={"retry_after_s": 300.0})
+    assert [B.retry_wait_s(closed, n) for n in (1, 2)] == [30.0, 120.0]
+    assert B.retry_wait_s(limited, 1) == 300.0 and B.retry_wait_s(replace(limited, rate_limit={"retry_after_s": 9e9}), 1) == 600.0
+    assert B.retry_wait_s(INVALID, 1) == 0.0  # not the provider's: the environment, the macOS guard
+
+    stub = Stub(board_01_control=[closed, closed, OK])
+    batch, _, _, lines = make_batch(tmp_path, stub, ["board-01-control"])
+    assert batch.run().completed == ["board-01-control"] and retry_waits == [30.0, 120.0]
+    assert any("attempt 1 of 3 gave no result" in line and "trying again in 30 s" in line for line in lines)

@@ -139,7 +139,7 @@ Each item, on Web and on macOS, allows **three counted attempts in total**, incl
 
 | Kind | Example | What happens |
 | --- | --- | --- |
-| `infra` | lost connection, server error | Retry immediately while attempts remain |
+| `infra` | lost connection, server error | Retry while attempts remain. After a failure of the model's session the next attempt waits 30 s, then 120 s, and at least as long as a rate limit asks for (at most 10 minutes). A failure on this host is retried at once |
 | `rate_limited` | HTTP 429 | The same. For `qwen_realtime`, `qwen_live` and `delegating_realtime` the run stops instead |
 | `protocol` | the server sent something its protocol does not allow | Fix the cause, then use `--resume` if attempts remain |
 | `client_error` | the benchmark's own code failed | The same. Please report it |

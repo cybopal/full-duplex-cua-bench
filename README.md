@@ -104,7 +104,7 @@ export DUPLEXCUA_JUDGE_API_KEY="your-api-key"
 
 > In `judge.yaml`, set `endpoint` and `model`. Any OpenAI-compatible chat endpoint works, for example `https://api.your-provider.example/v1`. As in the model profile, `api_key_env` is the name of the variable, not the key.
 
-Check the judge. This sends it one test request without benchmark content. On a Mac, add `--suite macos`.
+Check the judge. This sends it one test request without benchmark content.
 
 ```bash
 uv run duplexcua doctor --judge judge.yaml

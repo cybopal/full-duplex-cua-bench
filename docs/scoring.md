@@ -41,7 +41,7 @@ expect_response_model: your-judge-model-id      # optional: refuse answers that 
 
 ```bash
 export DUPLEXCUA_JUDGE_API_KEY=...
-uv run duplexcua doctor --judge judge.yaml             # on macOS, add --suite macos
+uv run duplexcua doctor --judge judge.yaml
 uv run duplexcua score RUN --judge judge.yaml          # replace RUN with the run directory
 ```
 

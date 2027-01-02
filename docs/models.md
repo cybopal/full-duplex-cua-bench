@@ -101,13 +101,18 @@ FAIL     model endpoint  the server refused the credentials (authentication, per
 
 If the check fails, its message says how far it got: no connection at all (address, network or proxy), an HTTP status from the server (address, model ID or key), or refused credentials (key, permission, balance or spending limit).
 
-The message is written by `doctor` and does not repeat what the server answered, because that text may name your account. When the server refused the connection with an HTTP status, `--verbose` adds its answer: the first 400 characters, on one line, with the key masked.
+The message is written by `doctor` and does not repeat what the server answered, because that text may name your account. `--verbose` adds the server's answer, on one line, at most 2000 characters, with the key masked:
+
+- A server that refused the connection request with an HTTP status: the body of its answer, after `the server said:`.
+- A server that accepted the connection and then sent an error, which is how a rejected key often arrives: the error, after `details:`.
 
 ```text
 FAIL     model endpoint  the endpoint answered the connection request with HTTP 400 (address, model id or key); the server said: {"error":{"message":"The model your-model-id is not available."}}
 ```
 
-To read the answer, `doctor` sends the connection request a second time. `--verbose` shows nothing more for a server that sends no answer text, and it does not apply to `gemini_live`, `cascade` and `omni`.
+To read the body of an HTTP refusal, `doctor` sends the connection request a second time. A server may send no body; `gemini_live`, `cascade` and `omni` do not use this connection path.
+
+`run` always records the server's answer, in the progress line and in `failure.json`: a run directory is yours to keep or to share, and the server's own words are what explains a refusal.
 
 A passing check shows that the session can be set up. It does not exercise a tool call. For `cascade` and `omni` it asks the speech server for its description and the chat server for its model list; it sends no chat request and no audio. Run one item to test the whole path.
 

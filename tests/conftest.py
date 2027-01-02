@@ -6,10 +6,24 @@ trial clock. Test modules import the builders with ``from tests.conftest import 
 import json
 from pathlib import Path
 
+import pytest
+
 from duplexcua.api import REQUIRED_EXPECT, TraceHeader
 from duplexcua.scoring.trial import Observations, Trial
 from duplexcua.tasks import validate_card
 from duplexcua.trace import Trace, TraceWriter
+
+
+
+@pytest.fixture(autouse=True)
+def retry_waits(monkeypatch):
+    """Runs in tests do not really wait before the next attempt of an item; the list holds the waits asked for."""
+    from duplexcua.runner import batch
+
+    waits: list[float] = []
+    monkeypatch.setattr(batch, "pause", waits.append)
+    return waits
+
 
 FRAME_S = 0.1
 SILENT_TYPES = ("control", "disfl", "pause", "selfcorr")

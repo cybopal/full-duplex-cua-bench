@@ -125,7 +125,9 @@ def build_parser() -> argparse.ArgumentParser:
                                    "With --model and --judge, check the model and judge endpoints. Each receives "
                                    "one test request without benchmark content. Providers may bill these "
                                    "requests. Exit status 1 when a check fails.")
-    p.add_argument("--suite", default="web", choices=("web", "macos"))
+    p.add_argument("--suite", choices=("web", "macos"),
+                   help="check this host for a suite (default: web; with --model or --judge alone, the host is "
+                        "not checked)")
     p.add_argument("--model", metavar="MODEL.yaml", help="model profile to check")
     p.add_argument("--revision", metavar="REV", help="dataset revision this host is expected to hold")
     p.add_argument("--judge", metavar="JUDGE.yaml", help="judge profile to check")

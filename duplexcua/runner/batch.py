@@ -17,8 +17,9 @@ trace), ``close`` while the session was closed after the trial.
 
 Rules, by ``kind`` (:class:`duplexcua.runner.trial.TrialResult`):
 
-* ``infra``, ``rate_limited``: the cause is outside the benchmark and the model. The item is tried again at
-  once, until it has ``max_attempts`` failed attempts. For a protocol that declares
+* ``infra``, ``rate_limited``: the cause is outside the benchmark and the model. The item is tried again, until
+  it has ``max_attempts`` failed attempts; after a failure of the model's session the next attempt waits
+  (:func:`retry_wait_s`). For a protocol that declares
   ``TrialPolicy.rate_limit_stops_run`` a rate limit stops the run instead.
 * ``protocol`` (the provider sent what its protocol does not allow) and ``client_error`` (the benchmark's own
   code failed): not tried again in the same invocation. A later ``--resume`` tries the item once more, within
@@ -39,6 +40,7 @@ import datetime
 import fcntl
 import json
 import os
+import time
 import shutil
 import traceback
 from contextlib import contextmanager
@@ -144,6 +146,32 @@ def counted_attempts(trial_dir: Path) -> int:
     """The failed attempts that count against the attempt limit: all but those that found no access to the
     model (``quota_exhausted``), which say nothing about the item."""
     return sum(read_failure(d).get("outcome") != QUOTA_EXHAUSTED for d in attempt_dirs(trial_dir))
+
+
+def pause(seconds: float) -> None:
+    """Wait before the next attempt."""
+    time.sleep(seconds)
+
+
+RETRY_WAITS_S = (30.0, 120.0)  # before the second and before the third attempt
+RETRY_WAIT_MAX_S = 600.0
+
+
+def retry_wait_s(outcome: TrialResult, n_failed: int) -> float:
+    """How long to wait before the next attempt of an item with ``n_failed`` failed attempts.
+
+    A failure of the model's session (the provider closed it, refused it or limited the rate) is often the
+    same a few seconds later, and a provider may hold repeated failed sessions against the account. The next
+    attempt therefore waits, longer the second time, and at least as long as a rate limit asks for. A failure
+    on this host (the environment, the macOS guard) is tried again at once: resetting takes its time anyway.
+    """
+    if not outcome.provider:
+        return 0.0
+    wait = RETRY_WAITS_S[min(n_failed, len(RETRY_WAITS_S)) - 1] if n_failed > 0 else 0.0
+    asked = (outcome.rate_limit or {}).get("retry_after_s")
+    if isinstance(asked, (int, float)) and asked > 0:
+        wait = max(wait, float(asked))
+    return min(wait, RETRY_WAIT_MAX_S)
 
 
 def item_state(trial_dir: Path) -> tuple[str, int]:
@@ -258,8 +286,8 @@ class Batch:
                  libraries: Mapping[str, str | os.PathLike[str]], effect_field_tiers: Mapping[str, Any] | None = None,
                  meta: Mapping[str, Any] | None = None, profile: PlatformProfile | None = None,
                  limits: RunLimits = RunLimits(), log: Callable[[str], None] = print,
-                 credential_env: str | None = None) -> None:
-        self.credential_env = credential_env
+                 credential_env: str | None = None, sleep: Callable[[float], None] | None = None) -> None:
+        self.credential_env, self.sleep = credential_env, sleep or pause
         self.run_dir, self.plan, self.cards = Path(run_dir), plan, cards
         self.runtime, self.session_factory, self.libraries = runtime, session_factory, libraries
         self.effect_field_tiers, self.meta, self.log = effect_field_tiers, dict(meta or {}), log
@@ -390,7 +418,11 @@ class Batch:
                 result.failed.append(item_id)
                 log(f"{label}: no result after {n_failed} attempts: {outcome.error}")
                 return False
-            log(f"{label}: attempt {n_failed} of {self.max_attempts} gave no result ({outcome.error}), trying again")
+            wait = retry_wait_s(outcome, n_failed)
+            log(f"{label}: attempt {n_failed} of {self.max_attempts} gave no result ({outcome.error}), "
+                + (f"trying again in {wait:g} s" if wait else "trying again"))
+            if wait:
+                self.sleep(wait)
 
     def _restore(self) -> None:
         """Restore the applications this invocation used, so the deployment is left in its seeded state."""

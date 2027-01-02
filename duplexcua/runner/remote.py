@@ -21,6 +21,7 @@ import traceback
 from dataclasses import asdict, fields, replace
 from typing import Any, Callable
 
+from duplexcua.agents.transport import recording_refusals
 from duplexcua.api import (CLOCK_ENGINE, AudioFormat, ContentBlock, ModelError, Observation, ObservationPolicy,
                            SessionConfig, SessionError, SessionInfo, SessionRecord, ToolCall, ToolResult, ToolSpec,
                            TrialPolicy, Usage, SpeechSpan, ToolDelivery)
@@ -592,7 +593,8 @@ async def _serve_once(control, token, session_factory, audio, resolve, output):
 def _engine_main(control, *args):
     with control:
         try:
-            asyncio.run(_serve_once(control, *args))
+            with recording_refusals():  # a refused connection is reported with the server's own reason
+                asyncio.run(_serve_once(control, *args))
         except Exception as exc:
             with contextlib.suppress(OSError):
                 control.send((None, _error(exc)))

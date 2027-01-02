@@ -86,6 +86,7 @@ class TrialResult:
     rate_limit: Mapping[str, Any] | None = None
     stop_run: bool = False
     engine_frames: list[str] | None = None
+    provider: bool = False  # the failure came from the model's session, not from this host or its environment
 
     @property
     def client_error(self) -> bool:
@@ -93,7 +94,7 @@ class TrialResult:
 
     @property
     def retry(self) -> bool:
-        """Whether repeating the trial at once can help."""
+        """Whether repeating the trial can help."""
         return self.outcome == INVALID and self.kind in (INFRA, RATE_LIMITED) and not self.stop_run
 
 
@@ -124,8 +125,8 @@ def session_failure(exc: SessionError, policy: TrialPolicy, stage: str) -> Trial
         limit = {"where": exc.where, "code": exc.code or exc.status, "retry_after_s": exc.retry_after_s}
     if limit is not None:
         return TrialResult(INVALID, INVALID, error, RATE_LIMITED, stage, rate_limit=limit,
-                           stop_run=policy.rate_limit_stops_run)
-    return TrialResult(INVALID, INVALID, error, INFRA, stage)
+                           stop_run=policy.rate_limit_stops_run, provider=True)
+    return TrialResult(INVALID, INVALID, error, INFRA, stage, provider=True)
 
 
 async def _close(link: VoiceLink, preserve: bool) -> tuple[Usage, SessionError | None]:
